@@ -77,6 +77,19 @@ private struct WaveformQARepository: LyricsRepository {
     #expect(full.allSatisfy { $0.x - 1 >= 0 && $0.x + 1 <= 568 })
 }
 
+@Test func barSpacingTracksWindowWidthWithoutMovingPeaksOrAddingEnergy() {
+    let bands: [Float] = (0..<24).map { $0 == 5 || $0 == 18 ? 0.6 : 0 }
+    for width in [268.0, 568, 948] {
+        let raw = OverlayWaveformGeometry.points(for: bands, width: width, height: 18)
+        let bars = OverlayWaveformGeometry.points(for: bands, width: width, height: 18, bars: true)
+        #expect(raw.allSatisfy { bars.contains($0) })
+        #expect(bars[1].x - bars[0].x < 8)
+        #expect(bars.allSatisfy { $0.y >= raw[0].y && $0.y <= raw[5].y })
+        let silence = OverlayWaveformGeometry.points(for: Array(repeating: 0, count: 24), width: width, height: 18, bars: true)
+        #expect(silence.allSatisfy { $0.y == OverlayWaveformGeometry.baseline(height: 18) })
+    }
+}
+
 @Test func spectrumEdgeFadeStopsStayMirroredAndOrderedAtEveryWidth() {
     let alphas = OverlayWaveformEdgeFade.alphas
     #expect(alphas.count == 12)
@@ -811,10 +824,14 @@ private final class WaveformRecoveryHarness {
                         window.contentView = root
                         window.orderFrontRegardless()
                         root.layoutSubtreeIfNeeded()
-                        let bitmap = try #require(root.bitmapImageRepForCachingDisplay(in: root.bounds))
-                        root.cacheDisplay(in: root.bounds, to: bitmap)
-                        let png = try #require(bitmap.representation(using: .png, properties: [:]))
-                        try png.write(to: directory.appendingPathComponent("\(mode)-\(Int(width))-\(light ? "light" : "dark")-\(style.rawValue).png"))
+                        for bars in [false, true] {
+                            waveform.bars = bars
+                            let bitmap = try #require(root.bitmapImageRepForCachingDisplay(in: root.bounds))
+                            root.cacheDisplay(in: root.bounds, to: bitmap)
+                            let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                            let suffix = bars ? "-bars" : ""
+                            try png.write(to: directory.appendingPathComponent("\(mode)-\(Int(width))-\(light ? "light" : "dark")-\(style.rawValue)\(suffix).png"))
+                        }
                         window.close()
                     }
                 }

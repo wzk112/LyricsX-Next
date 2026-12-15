@@ -9,6 +9,8 @@ public final class LyricsSession {
     public private(set) var trackRevision: UInt64 = 0
     public private(set) var document: LyricsDocument? {
         didSet {
+            breaks = BreakIndex(document)
+            updateCountdown()
             documentRevision &+= 1
             documentHasWordTiming = document?.hasWordTiming == true
             documentIsPlaceholder = document?.isLikelyInstrumentalPlaceholder == true
@@ -22,6 +24,12 @@ public final class LyricsSession {
     public private(set) var position = 0.0
     public private(set) var isPlaying = false
     public private(set) var isSearching = false
+    @ObservationIgnored private var breaks = BreakIndex(nil)
+    public private(set) var countdown: LyricBreak?
+    private func updateCountdown() {
+        let cue = document.flatMap { breaks.cue(at: $0.lyricTime(for: position, globalOffsetMilliseconds: globalOffsetMilliseconds)) }
+        if countdown != cue { countdown = cue }
+    }
     public private(set) var currentLineIndex: Int?
     public private(set) var globalOffsetMilliseconds = 0
     public var effectiveOffsetMilliseconds: Int {
@@ -98,6 +106,7 @@ public final class LyricsSession {
         updateLineIndex()
     }
     private func updateLineIndex() {
+        updateCountdown()
         let newIndex = document?.index(at: position, globalOffsetMilliseconds: globalOffsetMilliseconds)
         if currentLineIndex != newIndex { currentLineIndex = newIndex }
     }

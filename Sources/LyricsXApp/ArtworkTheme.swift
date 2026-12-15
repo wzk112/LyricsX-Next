@@ -13,6 +13,11 @@ struct ArtworkTheme: Equatable, Sendable {
         if palette.isEmpty { return [sung, accent, secondary] }
         return palette.count == 1 ? [palette[0], palette[0]] : palette
     }
+    func waveformInks(lightGlass: Bool) -> [String] {
+        // White ink is a separate user choice. On frosted light surfaces
+        // preserve each artwork hue but cap luminance so yellow stays visible.
+        lightGlass ? waveformColors.map { LyricTypography.readableInk($0, luminance: 0...0.17) } : waveformColors
+    }
     static let neutral = ArtworkTheme(accent: "BFC7D5", sung: "FFFFFF", unsung: "757575", secondary: "FFFFFF")
 }
 
@@ -55,11 +60,15 @@ actor ArtworkThemeExtractor {
             func linear(_ channel: Double) -> Double {
                 channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
             }
-            let luminance = linear(red) * 0.2126 + linear(green) * 0.7152 + linear(blue) * 0.0722
+            // First expose the source color in linear light. Adding white
+            // directly to a dark cover would turn navy and plum into gray.
+            let rgb = map(linear)
+            let luminance = rgb.red * 0.2126 + rgb.green * 0.7152 + rgb.blue * 0.0722
             guard luminance < 0.22 else { return self }
-            let tint = (0.22 - luminance) / (1 - luminance)
-            return map { channel in
-                let lifted = linear(channel) + (1 - linear(channel)) * tint
+            let gain = min(0.22 / max(luminance, 0.0001), 1 / max(rgb.red, rgb.green, rgb.blue, 0.0001))
+            let tint = (0.22 - luminance * gain) / (1 - luminance * gain)
+            return rgb.map { channel in
+                let lifted = channel * gain + (1 - channel * gain) * tint
                 return lifted <= 0.0031308 ? lifted * 12.92 : 1.055 * pow(lifted, 1 / 2.4) - 0.055
             }
         }
@@ -93,6 +102,26 @@ actor ArtworkThemeExtractor {
         }
         guard drawn else { return .neutral }
         var buckets = [Bucket](repeating: .init(), count: 36)
+        // Coherent patches matter more than isolated compression specks or a
+        // thin, brightly colored frame. Keep even a small contiguous accent.
+        func supported(_ i: Int, _ color: RGB) -> Bool {
+            let position = i / 4
+            var neighbors = 0
+            for offset in [-side, -1, 1, side] {
+                let other = position + offset
+                guard other >= 0, other < side * side,
+                      abs(position % side - other % side) <= 1 else { continue }
+                let j = other * 4
+                let alpha = Double(pixels[j + 3])
+                guard alpha > 13 else { continue }
+                let r = Double(pixels[j]) / alpha, g = Double(pixels[j + 1]) / alpha, b = Double(pixels[j + 2]) / alpha
+                if max(abs(color.red - r), abs(color.green - g), abs(color.blue - b)) < 0.18 {
+                    neighbors += 1
+                    if neighbors == 2 { return true }
+                }
+            }
+            return false
+        }
         for y in 0..<side {
             for x in 0..<side {
                 let i = (y * side + x) * 4
@@ -103,10 +132,12 @@ actor ArtworkThemeExtractor {
                     blue: Double(pixels[i + 2]) / 255 / alpha).map { min(1, $0) }
                 let high = max(color.red, color.green, color.blue), low = min(color.red, color.green, color.blue)
                 let saturation = high > 0 ? (high - low) / high : 0
-                guard saturation > 0.12, high > 0.10 else { continue }
+                guard saturation > 0.12, high > 0.10, high - low > 0.036, supported(i, color) else { continue }
                 let index = min(35, Int(color.hue * 36))
-                let border = x < 6 || y < 6 || x >= side - 6 || y >= side - 6
-                let weight = alpha * (border ? 0.35 : 1) * (0.35 + saturation * 0.65) * (0.4 + high * 0.6)
+                let edge = min(x, y, side - x - 1, side - y - 1)
+                guard edge >= 2 else { continue }
+                let spatial = min(1, Double(edge - 1) / 7)
+                let weight = alpha * spatial * (0.35 + saturation * 0.65) * (0.4 + high * 0.6)
                 buckets[index].add(color, weight: weight)
             }
         }

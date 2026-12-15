@@ -77,14 +77,14 @@ struct NowPlayingView: View {
     }
     private func playbackButtons(compact: Bool) -> some View {
                 HStack(spacing: compact ? 12 : 30) {
-                    Button { model.skip(next: false) } label: { Image(systemName: "backward.fill").font(.system(size: 23)) }.accessibilityLabel("上一首")
+                    Button { model.skip(next: false) } label: { Image(systemName: "backward.fill").font(.system(size: compact ? 18 : 23)) }.accessibilityLabel("上一首")
                     Button { model.playPause() } label: {
                         Image(systemName: model.session.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 27))
+                            .font(.system(size: compact ? 22 : 27))
                             .contentTransition(model.preferences.reduceMotion || reduceMotion ? .identity : .symbolEffect(.replace))
                             .frame(width: 40, height: 42)
                     }.accessibilityLabel(model.session.isPlaying ? "暂停" : "播放")
-                    Button { model.skip(next: true) } label: { Image(systemName: "forward.fill").font(.system(size: 23)) }.accessibilityLabel("下一首")
+                    Button { model.skip(next: true) } label: { Image(systemName: "forward.fill").font(.system(size: compact ? 18 : 23)) }.accessibilityLabel("下一首")
                 }.buttonStyle(.plain).disabled(model.session.track == nil)
     }
 }
@@ -104,7 +104,7 @@ private struct PlaybackProgressView: View {
                         Text(timeString(position))
                         Spacer()
                         Text("−" + timeString(max(0, (model.session.track?.duration ?? 0) - position)))
-                    }.font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(Color.primary.opacity(0.35))
+                    }.font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(Color.primary.opacity(0.58))
         }
     }
 }
@@ -141,6 +141,7 @@ private struct LyricsScrollContent: View {
     private var typography: LyricTypography { model.preferences.mainTypography(colorScheme: colorScheme) }
     @State private var browsing = false
     @State private var position = ScrollPosition(edge: .top)
+    @State private var grouping = MainLyricRows.Cache()
     @State private var followState = MainLyricFollowState()
     @State private var returnTask: Task<Void, Never>?
     @Environment(\.openWindow) private var openWindow
@@ -226,20 +227,32 @@ private struct LyricsScrollContent: View {
         GeometryReader { geometry in
             let placement = model.preferences.mainLyricPlacement
             let insets = placement.insets(viewportHeight: geometry.size.height)
-            let input = MainLyricFollowInput(index: live ? model.mainLyricIndex : display.index,
+            let rows = grouping.rows(for: doc, preferences: model.preferences)
+            let cue = live ? model.mainLyricIndex : display.index
+            let input = MainLyricFollowInput(index: rows.row(at: cue),
                 browsing: browsing, reduced: reduced,
                 layout: .init(viewport: geometry.size, position: placement,
                     primaryFontSize: model.preferences.mainLyricFontSize,
                     translationFontSize: model.preferences.mainTranslationFontSize,
-                    showTranslation: model.preferences.showTranslation,
+                    showTranslation: model.preferences.showTranslation, showRomanization: model.preferences.showRomanization,
                     fontName: model.preferences.lyricFontName, conversion: model.preferences.conversion))
+            let duration = LyricMotion.followResponse(lines: rows.starts, index: input.index)
+            let content = ForEach(rows.starts.indices, id: \.self) { row in
+                lyricRow(row, rows: rows, cue: cue, doc: doc, width: geometry.size.width, duration: duration).id(row)
+            }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 26) {
-                    ForEach(doc.lines) { line in
-                        lyricRow(line, doc: doc, width: geometry.size.width).id(line.id)
+                // Lazy height corrections can reverse an in-flight scroll
+                // when a wrapped verse follows a short line. Measure ordinary
+                // songs up front, but bound the cost for long transcripts.
+                Group {
+                    if rows.starts.count <= 128 {
+                        VStack(alignment: .leading, spacing: 26) { content }
+                            .scrollTargetLayout()
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 26) { content }
+                            .scrollTargetLayout()
                     }
                 }
-                .scrollTargetLayout()
                 .padding(.horizontal, geometry.size.width < 440 ? 22 : 36)
                 .padding(.top, insets.top)
                 .padding(.bottom, insets.bottom)
@@ -277,48 +290,62 @@ private struct LyricsScrollContent: View {
         guard model.mainWindowVisible, live else { return }
         // A newly loaded document can arrive before the cached UI selection.
         // Resolve once against its own timeline, including the prelude (nil).
-        let index = doc.index(at: model.session.position, globalOffsetMilliseconds: model.session.globalOffsetMilliseconds)
-        guard let request = followState.request(index: index, lines: doc.lines, animated: animated && !reduced,
+        let rows = grouping.rows(for: doc, preferences: model.preferences)
+        let cue = doc.index(at: model.session.position, globalOffsetMilliseconds: model.session.globalOffsetMilliseconds)
+        let index = rows.row(at: cue)
+        guard let request = followState.request(index: index, lines: rows.starts, animated: animated && !reduced,
                                                force: force, returning: returning) else { return }
         let animation = request.duration.map { Animation.timingCurve(0.22, 0, 0.18, 1, duration: $0) }
         withAnimation(animation) {
             // Before the first timestamp, anchor that first row too. Scrolling
             // to the top only accounts for padding, not the row's own height.
-            if let target = index.map({ doc.lines[$0] }) ?? doc.lines.first {
-                position.scrollTo(id: target.id, anchor: model.preferences.mainLyricPlacement.anchor)
+            if !rows.starts.isEmpty {
+                position.scrollTo(id: index ?? 0, anchor: model.preferences.mainLyricPlacement.anchor)
             }
             else { position.scrollTo(edge: .top) }
         }
     }
-    private func lyricRow(_ line: LyricLine, doc: LyricsDocument, width: Double) -> some View {
-        let appearance = MainLyricRowAppearance(index: line.id, current: live ? model.mainLyricIndex : display.index,
-                                              browsing: browsing, reduced: reduced)
+    private func lyricRow(_ row: Int, rows: MainLyricRows, cue: Int?, doc: LyricsDocument, width: Double, duration: Double) -> some View {
+        let range = rows.range(of: row)
+        let current = rows.row(at: cue)
+        let appearance = MainLyricRowAppearance(index: row, current: current, browsing: browsing, reduced: reduced)
+        let index = cue.flatMap { range.contains($0) ? $0 : nil } ?? range.upperBound
+        let line = doc.lines[index]
+        let gap = AppModel.isLyricGap(line.text)
+        let subtitles = model.preferences.lyricSubtitles(line)
+        let text = gap ? "•••" : model.preferences.text(line.text)
+        let arrival = appearance.active && range.lowerBound != range.upperBound
+            ? LyricLinePresentation.incremental(lines: doc.lines, index: index, transform: model.preferences.text) : nil
         return Button {
             guard live else { return }
-            model.seek(doc.seekPosition(for: line, globalOffsetMilliseconds: model.session.globalOffsetMilliseconds)); browsing = false
+            model.seek(doc.seekPosition(for: doc.lines[range.lowerBound], globalOffsetMilliseconds: model.session.globalOffsetMilliseconds)); browsing = false
         } label: {
             VStack(alignment: .leading, spacing: 9) {
                 Group {
                     if live {
                         LiveLyricText(session: model.session, line: line, document: doc, active: appearance.active, rendering: { model.mainWindowVisible && !model.showSearch && !model.showLibrary },
-                              text: line.text.isEmpty ? "•••" : model.preferences.text(line.text), effects: model.preferences.lyricEmphasis)
+                              text: text, effects: model.preferences.lyricEmphasis, arrival: arrival)
                     } else {
                         WordHighlight(line: line, time: doc.lyricTime(for: display.position, globalOffsetMilliseconds: display.globalOffsetMilliseconds), active: appearance.active,
-                            text: line.text.isEmpty ? "•••" : model.preferences.text(line.text), effects: model.preferences.lyricEmphasis)
+                            text: text, effects: model.preferences.lyricEmphasis, arrival: arrival)
                     }
                 }
                     .environment(\.lyricWordColors, typography.wordColors)
                     .font(typography.font(size: model.preferences.mainLyricFontSize * min(1, max(0.8, width / 480)), weight: .bold)).tracking(-0.4).fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(typography.primary.opacity(appearance.primaryOpacity))
-                if model.preferences.showTranslation, let translation = line.translation {
-                    Text(model.preferences.text(translation)).font(typography.font(size: model.preferences.mainTranslationFontSize, weight: .medium)).foregroundStyle(typography.secondary.opacity(appearance.translationOpacity)).fixedSize(horizontal: false, vertical: true)
+                if let reading = subtitles.reading {
+                    Text(reading).font(.system(size: model.preferences.mainTranslationFontSize, weight: .medium, design: .rounded))
+                        .foregroundStyle(typography.secondary.opacity(appearance.translationOpacity)).fixedSize(horizontal: false, vertical: true)
+                }
+                if let translation = subtitles.translation {
+                    Text(translation).font(typography.font(size: model.preferences.mainTranslationFontSize, weight: .medium)).foregroundStyle(typography.secondary.opacity(appearance.translationOpacity)).fixedSize(horizontal: false, vertical: true)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(MainLyricRowMotion(appearance: appearance,
-                    duration: LyricMotion.followResponse(lines: doc.lines, index: model.mainLyricIndex), reduced: reduced))
+                    duration: duration, reduced: reduced))
                 .contentShape(.rect)
-        }.buttonStyle(.plain).disabled(!live).accessibilityLabel(line.text.isEmpty ? "间奏" : line.text)
-            .accessibilityHint("跳转到 " + timeString(doc.seekPosition(for: line, globalOffsetMilliseconds: model.session.globalOffsetMilliseconds)))
+        }.buttonStyle(.plain).disabled(!live).accessibilityLabel(gap ? "间奏" : text)
+            .accessibilityHint("跳转到 " + timeString(doc.seekPosition(for: doc.lines[range.lowerBound], globalOffsetMilliseconds: model.session.globalOffsetMilliseconds)))
     }
 }
 
@@ -370,16 +397,18 @@ struct TrackMetadata: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(track?.title ?? "还没有音乐在播放")
-                    .font(.system(size: 24, weight: .bold)).lineLimit(2).textSelection(.enabled)
+                    .font(.system(size: 24, weight: .bold)).lineLimit(2).minimumScaleFactor(0.84).textSelection(.enabled)
                 Text(track?.artist.isEmpty == false ? track!.artist : "打开播放器并播放歌曲")
-                    .font(.system(size: 15)).foregroundStyle(Color.primary.opacity(0.55)).lineLimit(2)
-            }.frame(height: 106, alignment: .topLeading)
+                    .font(.system(size: 15)).foregroundStyle(Color.primary.opacity(0.65)).lineLimit(1)
+            }
             HStack(spacing: 5) {
-                Image(systemName: "music.note")
-                Text(track?.album.isEmpty == false ? track!.album : " ")
-            }.font(.system(size: 10, weight: .medium)).foregroundStyle(Color.primary.opacity(0.32)).lineLimit(1)
-                .frame(height: 14, alignment: .leading).padding(.top, 14)
-        }.frame(maxWidth: .infinity, alignment: .leading)
+                if let album = track?.album, !album.isEmpty {
+                    Image(systemName: "music.note")
+                    Text(album)
+                }
+            }.font(.system(size: 11, weight: .medium)).foregroundStyle(Color.primary.opacity(0.66)).lineLimit(1)
+                .frame(height: 14, alignment: .leading).padding(.top, 5)
+        }.frame(height: 102, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -387,7 +416,7 @@ private struct CompactTrackMetadata: View {
     let track: Track?
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(track?.title ?? "未在播放").font(.headline).lineLimit(1)
+            Text(track?.title ?? "未在播放").font(.system(size: 16, weight: .semibold)).lineLimit(1)
             Text(track?.artist ?? "打开播放器并播放歌曲").font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
     }

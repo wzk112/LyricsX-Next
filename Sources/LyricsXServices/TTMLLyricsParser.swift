@@ -23,6 +23,12 @@ enum TTMLLyricsParser {
                 }
             }
         }
+        var readings: [String: String] = [:]
+        for section in root.descendants("transliteration") + root.descendants("romanization") {
+            for node in section.descendants("text") {
+                if let key = node.attribute("for") { readings[key] = node.text }
+            }
+        }
         guard let body = root.descendants("body").first else { throw ParseError.invalid }
         for paragraph in body.descendants("p") {
             if paragraph.attribute("role") == "x-bg" { continue }
@@ -37,6 +43,9 @@ enum TTMLLyricsParser {
             for attribute in ["agent", "key", "end"] {
                 if let value = paragraph.attribute(attribute) { attachments["ttml-" + attribute] = value }
             }
+            if let end = paragraph.attribute("end").flatMap(time) ?? paragraph.attribute("dur").flatMap(time).map({ start + $0 }),
+               end.isFinite, end > start { attachments["ttml-end-seconds"] = String(end) }
+            if let key = paragraph.attribute("key"), let reading = readings[key] { attachments["ttml-romanization"] = reading }
             let inlineTranslation = paragraph.descendants("span").filter { $0.attribute("role") == "x-translation" }.map(\.text).joined(separator: "\n")
             let romanization = paragraph.descendants("span").filter { $0.attribute("role") == "x-roman" || $0.attribute("role") == "x-romanization" }.map(\.text).joined()
             if !romanization.isEmpty { attachments["ttml-romanization"] = romanization }

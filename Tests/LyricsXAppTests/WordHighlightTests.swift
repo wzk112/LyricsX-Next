@@ -340,7 +340,9 @@ import LyricsXCore
         let model = AppModel(repository: RenderingFixtureRepository(), preferences: prefs)
         defer { model.stop() }
         model.session.accept(.init(track: .init(playerID: "test", playerName: "Test", title: "HEADER"), position: 2, isPlaying: false), shouldSearch: false)
-        let doc = LyricsDocument(lines: [.init(id: 0, time: 0, text: "MMMM\nMMMM", translation: "MMMM\nMMMM"),
+        // Keep the translation distinct so subtitle deduplication cannot
+        // remove the two rows this layout test is intended to measure.
+        let doc = LyricsDocument(lines: [.init(id: 0, time: 0, text: "MMMM\nMMMM", translation: "WWWW\nWWWW"),
                                          .init(id: 1, time: 10, text: "MMMM\nMMMM")])
         model.session.use(doc, persist: false)
         for (width, font) in [(320.0, 26.0), (620.0, 42.0), (1000.0, 32.0)] {

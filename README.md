@@ -8,6 +8,15 @@
   <img src="docs/img/icon.png" width="128" alt="LyricsX Next 图标">
 </p>
 
+## 2.1.0 · 沉浸全屏与节奏联动
+
+[下载 LyricsX Next 2.1.0](https://github.com/wzk112/LyricsX-Next/releases/download/v2.1.0/LyricsX-Next-2.1.0.zip) · [GitHub 发布页](https://github.com/wzk112/LyricsX-Next/releases/tag/v2.1.0) · [版本说明](docs/releases/v2.1.0.md) · [更新记录](CHANGELOG.md)
+
+- 点主窗口右上角的双箭头进入全屏，按 Esc 退出。在全屏控制条或「设置 → 动效」选择极光、星轨、潮汐，开启「全屏配色跟随封面」。快唱时歌词快速就位，长音轻微上浮发光。没有逐字时间时按句切换，无歌词时保留封面和歌曲信息。
+- 主窗口右上角的「流光」独立控制窗口背景。「设置 → 动效 → 节奏联动」默认开启，首次使用动态背景时可能请求系统音频录制权限。音频只在本机实时分析，不保存录音。
+- 「设置 → 歌词 → 排版与读音」提供罗马音和前奏、间奏倒计时。按 ⌘F 筛选逐字、双语和自带读音的歌词版本，预览后再应用。
+- 在「设置 → 悬浮窗 → 音频波形」切换柱形频谱和连续曲线，在「尺寸」调整宽度与留白。
+
 ## 功能
 
 - 支持 Apple Music、Spotify，以及 MediaRemote 能识别的其他播放器。
@@ -51,7 +60,7 @@
 
 设置按显示器列出“EDR 支持”，依据 macOS 报告的潜在扩展亮度余量判断，不按电脑型号屏蔽，也不将该结果视为 XDR 等级或固定峰值亮度认证。每个窗口按自己所在屏幕选择输出范围，辉光目标强度限制在该屏幕的潜在余量内；实际亮度仍由屏幕和系统决定。没有 EDR 余量时自动使用普通辉光，开关偏好继续保留。具体亮度余量可在“开发者选项 → 显示诊断”查看。
 
-可见的活动歌词使用绑定各自原生窗口的显示刷新回调，根据当前屏幕最高刷新率直接采样播放时钟，并在窗口交互循环中继续更新。“设置 → 动效 → 悬浮窗帧率”可单独将悬浮窗限制为 60 帧；默认继续跟随屏幕，选择会保存，主窗口不受影响。60 帧保留全部效果，但高刷新率屏幕上的运动细腻度会降低。实测方法与局限见 [性能记录](docs/performance/resource-audit-2.0.34.md)。暂停、隐藏或没有活动时间片段时停止连续绘制。文字排版按内容、字号、环境和可用尺寸缓存，位置、缩放和辉光变化不重新测量整窗。逐字的连续刷新只作用于主歌词，翻译与下一句复用静态排版。快速行级歌词会缩短切换动画并加密行边界检查；主窗口隐藏时冻结列表选中行和进度控件，再次显示时恢复当前进度。
+可见的活动歌词使用绑定各自原生窗口的显示刷新回调，根据当前屏幕最高刷新率直接采样播放时钟，并在窗口交互循环中继续更新。“设置 → 开发者选项 → 悬浮窗帧率”可单独将悬浮窗限制为 60 帧；默认继续跟随屏幕，选择会保存，主窗口不受影响。60 帧保留全部效果，但高刷新率屏幕上的运动细腻度会降低。实测方法与局限见 [性能记录](docs/performance/resource-audit-2.0.34.md)。暂停、隐藏或没有活动时间片段时停止连续绘制。文字排版按内容、字号、环境和可用尺寸缓存，位置、缩放和辉光变化不重新测量整窗。逐字的连续刷新只作用于主歌词，翻译与下一句复用静态排版。快速行级歌词会缩短切换动画并加密行边界检查；主窗口隐藏时冻结列表选中行和进度控件，再次显示时恢复当前进度。
 
 ### 悬浮窗自动高度
 
@@ -113,9 +122,9 @@ Liquid Glass 的透明度范围为 0–100%，只改变内部从顶部向下逐�
 
 ## 安装
 
-从 [Releases](https://github.com/wzk112/LyricsX-Next/releases) 下载 [LyricsX-Next-2.0.43.zip](https://github.com/wzk112/LyricsX-Next/releases/download/v2.0.43/LyricsX-Next-2.0.43.zip)，解压后将 `LyricsX Next.app` 拖到 `/Applications`。从旧版升级时先退出旧应用，并移除旧的 `LyricsX.app`，避免同时启动两份。应用标识与缓存目录保持兼容，已有设置及歌词无需迁移。
+从 [GitHub Releases](https://github.com/wzk112/LyricsX-Next/releases/tag/v2.1.0) 下载 [LyricsX-Next-2.1.0.zip](https://github.com/wzk112/LyricsX-Next/releases/download/v2.1.0/LyricsX-Next-2.1.0.zip)，解压后将 `LyricsX Next.app` 拖到 `/Applications`。从旧版升级时先退出旧应用，并移除旧的 `LyricsX.app`，避免同时启动两份。应用标识与缓存目录保持兼容，已有设置及歌词无需迁移。
 
-本次包使用本机 ad-hoc 签名，没有 Developer ID 公证票据。首次打开时如果 macOS 提示无法验证开发者：
+2.1.0 公开包使用 ad-hoc 签名，未经过 Apple 公证。升级后 macOS 可能要求重新确认系统音频录制权限。首次打开时如果 macOS 提示无法验证开发者：
 
 1. 在 Finder 中双击一次 LyricsX Next。
 2. 打开“系统设置 → 隐私与安全性”，点击“仍要打开”。
@@ -125,7 +134,7 @@ Liquid Glass 的透明度范围为 0–100%，只改变内部从顶部向下逐�
    xattr -dr com.apple.quarantine "/Applications/LyricsX Next.app"
    ```
 
-完整的安装、签名和版本说明见 [`docs/releases/v2.0.43.md`](docs/releases/v2.0.43.md)。
+查看 [2.1.0 版本说明](docs/releases/v2.1.0.md) 和 [历次版本记录](docs/releases)。
 
 ## 播放器权限
 

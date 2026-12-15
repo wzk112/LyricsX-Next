@@ -424,6 +424,22 @@ private final class CloseQAWindow: NSWindow {
         try expectPreludeAnchor()
         try await settle()
         try expectPreludeAnchor()
+        // A long transcript must not instantiate every row just to keep
+        // ordinary song scrolls stable. Check both ends of the lazy path.
+        let transcript = LyricsDocument(lines: (0..<1000).map {
+            LyricLine(id: $0, time: Double($0) * 0.15 + 1, text: "Transcript line \($0)")
+        })
+        prefs.reduceMotion = true
+        model.session.use(transcript, persist: false)
+        model.updateMainLyricSelection()
+        try await settle()
+        try expectPreludeAnchor()
+        model.session.seek(to: 145); model.updateMainLyricSelection()
+        try await settle()
+        #expect(try offset() > 10000)
+        let mounted = lyricButtons(in: host).count
+        #expect(mounted > 0 && mounted < 100)
+        print("Mounted rows in long transcript: \(mounted)")
         print("Native lyric scrolling: prelude, cached song change, late loading, window return and interrupted animation passed")
     }
 

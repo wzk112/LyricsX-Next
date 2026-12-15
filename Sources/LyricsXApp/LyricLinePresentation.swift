@@ -11,18 +11,32 @@ struct LyricLinePresentation: Equatable, Sendable {
         .init(start: start, duration: duration, stablePrefixCount: text.count, layoutTail: layoutTail)
     }
 
+    static func grows(from old: String, to text: String, interval: Double) -> Bool {
+        interval > 0 && interval <= 1.2 && !old.isEmpty && text.hasPrefix(old)
+            && text.count > old.count && text.count <= 512
+    }
+
+    /// The scroll view and stage already animate whole lines. Apply just
+    /// the incremental part of the floating window's arrival on top.
+    static func incremental(lines: [LyricLine], index: Int, transform: (String) -> String) -> Self? {
+        guard let plan = make(lines: lines, index: index, transform: transform),
+              plan.stablePrefixCount > 0 || !plan.layoutTail.isEmpty else { return nil }
+        return plan.stablePrefixCount == 0 ? plan.withoutEntry(text: transform(lines[index].text)) : plan
+    }
+
     static func make(lines: [LyricLine], index: Int, transform: (String) -> String = { $0 }) -> Self? {
         guard lines.indices.contains(index) else { return nil }
         let line = lines[index]
         let text = transform(line.text)
         guard !text.isEmpty else { return nil }
         let nextTime = lines.indices.contains(index + 1) ? lines[index + 1].time : line.time + 1
-        let duration = min(0.84, max(0.025, (nextTime - line.time) * 0.8))
+        let limit = LyricMotion.hasFastOpening(line) ? LyricMotion.fastResponse : 0.84
+        let duration = min(limit, max(0.025, (nextTime - line.time) * 0.8))
         var prefix = 0
         if index > 0 {
             let previous = lines[index - 1]
             let old = transform(previous.text)
-            if !old.isEmpty, text.count > old.count, line.time - previous.time <= 1.2, line.time > previous.time, text.hasPrefix(old) {
+            if grows(from: old, to: text, interval: line.time - previous.time) {
                 prefix = old.count
             }
         }
@@ -32,8 +46,7 @@ struct LyricLinePresentation: Equatable, Sendable {
         var previousTime = line.time
         for next in lines.dropFirst(index + 1).prefix(256) {
             let value = transform(next.text)
-            guard next.time > previousTime, next.time - previousTime <= 1.2,
-                  value.hasPrefix(finalText), value.count > finalText.count, value.count <= 512 else { break }
+            guard grows(from: finalText, to: value, interval: next.time - previousTime) else { break }
             finalText = value; previousTime = next.time
         }
         return .init(start: line.time, duration: duration, stablePrefixCount: prefix,

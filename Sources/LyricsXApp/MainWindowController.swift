@@ -21,6 +21,11 @@ import SwiftUI
         self.frameAutosaveName = frameAutosaveName
         self.makeWindow = makeWindow
         super.init()
+        model.toggleStage = { [weak self] in
+            guard let self else { return }
+            if self.window?.isVisible != true { self.show() }
+            self.window?.toggleFullScreen(nil)
+        }
         model.showMainWindow = { [weak self] in self?.show() }
     }
     func show() {
@@ -37,6 +42,7 @@ import SwiftUI
             window.isReleasedWhenClosed = false
             window.tabbingMode = .disallowed
             window.contentMinSize = .init(width: 520, height: 420)
+            window.collectionBehavior.insert(.fullScreenPrimary)
             window.delegate = self
             window.contentView = NSHostingView(rootView: MainWindowPlayerRoot(model: model,
                 showMain: { [weak self] in self?.show() }))
@@ -49,13 +55,23 @@ import SwiftUI
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
+    func windowDidEnterFullScreen(_ notification: Notification) { model.immersive = true }
+    func windowDidExitFullScreen(_ notification: Notification) { model.immersive = false }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { model.immersive = false }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { model.immersive = window.styleMask.contains(.fullScreen) }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender === window, sender.attachedSheet == nil else { return true }
+        if sender.styleMask.contains(.fullScreen) {
+            sender.toggleFullScreen(nil)
+            return false
+        }
         sender.orderOut(nil)
         return false
     }
     func windowWillClose(_ notification: Notification) {
         guard notification.object as? NSWindow === window else { return }
+        model.immersive = false
         model.mainWindowVisible = false
         window = nil
     }

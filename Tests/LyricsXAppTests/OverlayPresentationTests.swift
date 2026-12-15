@@ -251,10 +251,16 @@ private func whiteInkBounds(_ bitmap: NSBitmapImageRep, columns: Range<Int>? = n
             for width in [320.0, 620, 1000] {
                 model.preferences.overlayWidth = width
                 let height = OverlayPresentationMode.waitingHeight
-                let renderer = ImageRenderer(content: OverlayView(model: model, viewport: .init(width: width))
-                    .frame(width: width, height: height).background(.black).environment(\.colorScheme, .dark))
-                renderer.scale = 1
-                let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+                @MainActor func render(countdown: Bool) throws -> NSBitmapImageRep {
+                    model.preferences.showCountdown = countdown
+                    let renderer = ImageRenderer(content: OverlayView(model: model, viewport: .init(width: width))
+                        .frame(width: width, height: height).background(.black).environment(\.colorScheme, .dark))
+                    renderer.scale = 1
+                    return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+                }
+                let timer = try whiteInkBounds(render(countdown: true), columns: (Int(width / 2) - 60)..<(Int(width / 2) + 60))
+                #expect(timer.width > 60 && timer.height > 9)
+                let bitmap = try render(countdown: false)
                 let ink = try whiteInkBounds(bitmap, columns: (Int(width / 2) - 20)..<(Int(width / 2) + 20))
                 #expect(ink.width > 20 && ink.width < 35 && ink.height <= 6)
                 #expect(abs(ink.midX - width / 2) <= 2)

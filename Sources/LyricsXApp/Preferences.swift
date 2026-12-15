@@ -10,6 +10,14 @@ final class Preferences {
     @ObservationIgnored private let defaults: UserDefaults
     let globalHotkeys: HotkeyPreferences
     @ObservationIgnored nonisolated let sourceConfigurationReader: SourceConfigurationReader
+    var showRomanization: Bool { didSet { save("showRomanization", showRomanization) } }
+    var showCountdown: Bool { didSet { save("showCountdown", showCountdown) } }
+    var musicReactive: Bool { didSet { save("musicReactive", musicReactive) } }
+    var stageFollowsCover: Bool { didSet { save("stageFollowsCover", stageFollowsCover) } }
+    var flowBackground: Bool { didSet { save("flowBackground", flowBackground) } }
+    var stageStyle: StageStyle { didSet { save("stageStyle", stageStyle.rawValue) } }
+    var spectrumBars: Bool { didSet { save("spectrumBars", spectrumBars) } }
+    var compactOverlay: Bool { didSet { save("compactOverlay", compactOverlay) } }
     var appTheme: InterfaceTheme { didSet { save("appTheme", appTheme.rawValue) } }
     private var savedGlobalOffsetMilliseconds: Int
     var globalOffsetMilliseconds: Int {
@@ -194,6 +202,14 @@ final class Preferences {
     var overlaySecondarySpacing: Double { overlayTextSpacing.automaticGaps ? max(8, max(translationFontSize, nextLineFontSize) * 0.6) : overlayTextSpacing.secondaryGap }
     init(defaults d: UserDefaults = .standard) {
         defaults = d
+        showRomanization = d.object(forKey: "showRomanization") as? Bool ?? false
+        showCountdown = d.object(forKey: "showCountdown") as? Bool ?? true
+        musicReactive = d.object(forKey: "musicReactive") as? Bool ?? true
+        stageFollowsCover = d.bool(forKey: "stageFollowsCover")
+        flowBackground = d.object(forKey: "flowBackground") as? Bool ?? false
+        stageStyle = StageStyle(rawValue: d.string(forKey: "stageStyle") ?? "") ?? .aurora
+        spectrumBars = d.object(forKey: "spectrumBars") as? Bool ?? false
+        compactOverlay = d.object(forKey: "compactOverlay") as? Bool ?? false
         savedGlobalOffsetMilliseconds = LyricsOffset.normalized(d.object(forKey: "globalOffsetMilliseconds") as? Int ?? 0)
         globalHotkeys = HotkeyPreferences(defaults: d)
         sourceConfigurationReader = SourceConfigurationReader(defaults: d)

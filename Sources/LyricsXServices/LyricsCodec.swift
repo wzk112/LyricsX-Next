@@ -35,6 +35,8 @@ public enum LyricsCodec {
             }
             var attachments: [String: String] = [:]
             for tag in lyrics.metadata.attachmentTags { attachments[tag.rawValue] = line.attachments[tag] }
+            if let t = line.attachments.timetag, t.duration == nil,
+               let last = t.tags.last, last.index < line.content.count { attachments["estimated-tail"] = "1" }
             let translation = line.attachments.translation()
             if let last = rows.last, abs(last.time - line.position) < 0.001 {
                 // Some providers encode bilingual lyrics as two lines at the same timestamp.

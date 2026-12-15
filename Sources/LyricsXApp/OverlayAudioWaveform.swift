@@ -32,14 +32,29 @@ enum OverlayWaveformGeometry {
         return min(ceiling, sqrt(max(0, CGFloat(band))) * 17)
     }
 
-    static func points(for bands: [Float], width: CGFloat, height: CGFloat) -> [CGPoint] {
+    // Subdivide only for display. Keep every FFT band at its original peak,
+    // without overshoot or extra audio work on wider panels.
+    static func points(for bands: [Float], width: CGFloat, height: CGFloat, bars: Bool = false) -> [CGPoint] {
         guard !bands.isEmpty, width > 8, height > 0 else { return [] }
         let inset: CGFloat = 4
         let step = (width - inset * 2) / CGFloat(max(1, bands.count - 1))
-        return bands.indices.map { index in
-            CGPoint(x: inset + CGFloat(index) * step,
-                    y: baseline(height: height) + amplitude(for: bands[index], height: height))
+        let subdivisions = bars ? Int(min(12, max(1, (step / 6.5).rounded()))) : 1
+        let base = baseline(height: height)
+        var points: [CGPoint] = []
+        points.reserveCapacity((bands.count - 1) * subdivisions + 1)
+        for index in bands.indices {
+            let x = inset + CGFloat(index) * step
+            let y = base + amplitude(for: bands[index], height: height)
+            if subdivisions > 1, let previous = points.last {
+                for offset in 1..<subdivisions {
+                    let t = CGFloat(offset) / CGFloat(subdivisions)
+                    let blend = t * t * (3 - 2 * t)
+                    points.append(CGPoint(x: previous.x + t * step, y: previous.y + (y - previous.y) * blend))
+                }
+            }
+            points.append(CGPoint(x: x, y: y))
         }
+        return points
     }
 }
 
@@ -417,9 +432,47 @@ struct WaveformSignalProgress {
 /// The main thread only takes a 24-value snapshot; the audio callback only
 /// appends to its preallocated ring and never waits for analysis.
 protocol WaveformCaptureSession: AnyObject {
-    func start()
-    func stop()
-    func snapshot() -> (WaveformCaptureWorker.State, [Float])
+    @MainActor func start()
+    @MainActor func stop()
+    @MainActor func snapshot() -> (WaveformCaptureWorker.State, [Float])
+}
+
+/// One tap and analysis queue per player. Each visible surface owns one lease.
+@MainActor final class PlayerSpectrumLease: WaveformCaptureSession {
+    private final class Entry {
+        let worker: any WaveformCaptureSession
+        var users = 0
+        init(_ worker: any WaveformCaptureSession) { self.worker = worker }
+    }
+    private static var sources: [String: Entry] = [:]
+    private let source: String
+    private let factory: (String) -> any WaveformCaptureSession
+    private var entry: Entry?
+    init(_ source: String, factory: @escaping (String) -> any WaveformCaptureSession = { WaveformCaptureWorker(bundleID: $0) }) {
+        self.source = source
+        self.factory = factory
+    }
+    func start() {
+        guard entry == nil else { return }
+        let shared = Self.sources[source] ?? Entry(factory(source))
+        Self.sources[source] = shared
+        entry = shared
+        shared.users += 1
+        if shared.users == 1 { shared.worker.start() }
+    }
+    func stop() {
+        guard let entry else { return }
+        self.entry = nil
+        entry.users -= 1
+        if entry.users == 0 {
+            Self.sources.removeValue(forKey: source)
+            entry.worker.stop()
+        }
+    }
+    isolated deinit { stop() }
+    func snapshot() -> (WaveformCaptureWorker.State, [Float]) {
+        entry?.worker.snapshot() ?? (.starting, [])
+    }
 }
 
 final class WaveformCaptureWorker: WaveformCaptureSession, @unchecked Sendable {
@@ -541,7 +594,15 @@ final class OverlayWaveformView: NSView {
     private var drawnSize = CGSize.zero
     private var drawnStyle: OverlayWaveformStyle?
     private var worker: (any WaveformCaptureSession)?
-    private var makeWorker: (String) -> any WaveformCaptureSession = { WaveformCaptureWorker(bundleID: $0) }
+    private var makeWorker: (String) -> any WaveformCaptureSession = { PlayerSpectrumLease($0) }
+    var meter: RhythmMeter?
+    var bars = false {
+        didSet {
+            guard oldValue != bars else { return }
+            drawnBands = nil
+            drawBands()
+        }
+    }
     private struct Configuration {
         let enabled: Bool, visible: Bool, playing: Bool, reducedMotion: Bool
         let bundleID: String?
@@ -619,6 +680,7 @@ final class OverlayWaveformView: NSView {
         recoveryConfiguration = nil
         routeMonitor?.stop()
         guard isActive || worker != nil || clock.running else { return }
+        meter?.reset()
         isActive = false; sourceID = nil
         clock.running = false
         worker?.stop(); worker = nil
@@ -659,6 +721,7 @@ final class OverlayWaveformView: NSView {
             stop()
             return
         }
+        if recoveryConfiguration?.trackRevision != trackRevision { meter?.reset() }
         let pendingRouteSource = routeRecoveryTimer != nil ? recoveryConfiguration?.bundleID : nil
         if recoveryConfiguration == nil { retryPolicy.wake() }
         recoveryConfiguration = Configuration(enabled: enabled, visible: visible, playing: playing,
@@ -699,6 +762,7 @@ final class OverlayWaveformView: NSView {
         displayTicks = 0
         #endif
         guard isActive || worker != nil || clock.running else { isHidden = true; return }
+        meter?.reset()
         isActive = false; sourceID = nil
         clock.running = false
         worker?.stop(); worker = nil
@@ -757,11 +821,17 @@ final class OverlayWaveformView: NSView {
                 : "")
             lastReportedState = state
         }
+        guard !receivingPCM || measured.count == smoothed.count else { return }
+        if let meter {
+            if receivingPCM { meter.consume(measured, now: time) }
+            return
+        }
         for index in smoothed.indices {
             let target = receivingPCM ? measured[index] : 0
-            let tau = target > smoothed[index] ? 0.075 : 0.22
+            let tau = target > smoothed[index] ? 0.040 : 0.19
             let factor = Float(1 - exp(-delta / tau))
             smoothed[index] += (target - smoothed[index]) * factor
+            if target == 0 && smoothed[index] < 0.0001 { smoothed[index] = 0 }
         }
         drawBands()
     }
@@ -848,7 +918,7 @@ final class OverlayWaveformView: NSView {
         // do not need a new path or three compositor layer updates.
         guard drawnBands != smoothed || drawnSize != bounds.size || drawnStyle != style else { return }
         let points = OverlayWaveformGeometry.points(for: smoothed,
-            width: bounds.width, height: bounds.height)
+            width: bounds.width, height: bounds.height, bars: bars)
         guard !points.isEmpty else { return }
         drawnBands = smoothed
         drawnSize = bounds.size
@@ -867,8 +937,19 @@ final class OverlayWaveformView: NSView {
             path.addQuadCurve(to: last, control: last)
         }
         let contour = CGMutablePath()
-        appendContour(points, to: contour)
+        if bars {
+            let base = OverlayWaveformGeometry.baseline(height: bounds.height)
+            for point in points where point.y > base {
+                contour.move(to: CGPoint(x: point.x, y: base))
+                contour.addLine(to: point)
+            }
+        } else { appendContour(points, to: contour) }
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        let width = min(3.2, bounds.width / CGFloat(points.count) * 0.48)
+        for shape in [underlay, stroke, gradientMask] {
+            shape.lineCap = bars ? .round : .butt
+            shape.lineWidth = bars ? width : (shape === stroke ? 1.5 : 1.6)
+        }
         underlay.path = contour; stroke.path = contour; gradientMask.path = contour
         // The backing shares precisely the same path as the white/color ink.
         underlay.isHidden = false
@@ -884,7 +965,7 @@ final class OverlayWaveformView: NSView {
         underlay.strokeColor = NSColor.black.withAlphaComponent(edgeAlpha).cgColor
         stroke.strokeColor = NSColor.white.withAlphaComponent(
             lightGlass && style == .monochrome ? 0.55 : 1).cgColor
-        gradient.colors = theme.waveformColors.map { Self.color($0).cgColor }
+        gradient.colors = theme.waveformInks(lightGlass: lightGlass).map { Self.color($0).cgColor }
         gradient.startPoint = CGPoint(x: 0, y: 0.5)
         gradient.endPoint = CGPoint(x: 1, y: 0.5)
         CATransaction.commit()

@@ -304,7 +304,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
         if model.session.isPlaying && !wasPlaying { explicitShowWhilePaused = false }
         wasPlaying = model.session.isPlaying
         let autoHidden = prefs.hideWhenPaused && !model.session.isPlaying && !explicitShowWhilePaused
-        let visible = prefs.overlayVisible && !autoHidden && model.session.track != nil
+        let visible = prefs.overlayVisible && !model.immersive && !autoHidden && model.session.track != nil
         if offsetTarget.map({ !$0.matches(model.session) }) == true || !visible { closeOffsetEditor(animated: false) }
         let showing = visible && !lastVisible
         if visible != lastVisible {
@@ -521,6 +521,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
 
     private func updateWaveform() {
         let prefs = model.preferences
+        waveform.bars = prefs.spectrumBars
         waveform.configure(enabled: prefs.overlayWaveformEnabled,
             visible: lastVisible && !hoverHidden && !waveformSuspended,
             playing: model.session.isPlaying,
@@ -611,7 +612,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
             p.overlayAdaptiveSize ? 1 : 0, Double(mode.rawValue), p.showTranslation ? 1 : 0,
             p.overlayPrimarySpacing, p.overlaySecondarySpacing,
             p.overlayTextSpacing.primaryLineSpacing, p.overlayTextSpacing.translationLineSpacing]
-            + [p.overlayWaveformEnabled ? 1 : 0]
+            + [p.overlayWaveformEnabled ? 1 : 0, p.showRomanization ? 1 : 0, p.compactOverlay && !p.overlayShowSongInfo ? 1 : 0]
         let changed = configuration != lastSizingConfiguration
         let replaced = display.documentRevision != sizingDocumentRevision
         if replaced, let document { OverlayTextMeasure.invalidateLayoutText(for: document.id) }
@@ -941,11 +942,16 @@ struct OverlayView: View {
                 if display.mode == .waiting {
                     VStack(spacing: 0) {
                         Spacer(minLength: 4)
-                        HStack(spacing: 6) {
-                            ForEach(0..<3) { _ in Circle().fill(ink.opacity(0.94)).frame(width: 5, height: 5) }
+                        if model.preferences.showCountdown, display.trackRevision == model.session.trackRevision,
+                           let cue = model.session.countdown {
+                            Text(cue.label).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
+                        } else {
+                            HStack(spacing: 6) {
+                                ForEach(0..<3) { _ in Circle().fill(ink.opacity(0.94)).frame(width: 5, height: 5) }
+                            }
+                            .shadow(color: .black.opacity(lightGlass ? 0.12 : 0.85), radius: 2, y: 1)
+                            .accessibilityElement(children: .ignore).accessibilityLabel("等待歌词")
                         }
-                        .shadow(color: .black.opacity(lightGlass ? 0.12 : 0.85), radius: 2, y: 1)
-                        .accessibilityElement(children: .ignore).accessibilityLabel("等待歌词")
                         Spacer(minLength: model.preferences.overlayWaveformEnabled ? 0 : 10)
                     }
                 } else if compact {

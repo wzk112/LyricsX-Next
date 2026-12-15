@@ -79,6 +79,7 @@ struct PreferencesView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var selection: SettingsSection? = .general
+    @State private var lyricTab = 0
     @State private var sidebarVisible = true
     @State private var token = ""
     @State private var tokenMessage = ""
@@ -290,17 +291,13 @@ struct PreferencesView: View {
             }
             SettingsCard(title: "尺寸") {
                 SettingToggle(title: "自动调整高度", detail: "宽度固定，只随当前歌词换行调整高度；顶部位置保持不变。", value: $p.overlayAdaptiveSize)
-                SettingSlider(title: "窗口宽度", detail: p.overlayAdaptiveSize ? "当前固定为 \(Int(p.overlayLayoutWidth)) pt。关闭自动高度后可手动修改。" : "同时调整歌词与歌曲信息卡片的可用宽度。", value: $p.overlayWidth, range: 320...1000, step: 20)
-                    .disabled(p.overlayAdaptiveSize)
+                SettingSlider(title: "窗口宽度", detail: "调整宽度后，自动高度会按新的换行重算。", value: $p.overlayWidth, range: 320...1000, step: 20)
+                SettingToggle(title: "精简留白", detail: "自动高度开启、顶部歌曲信息和波形关闭时，收紧歌词上下的空白。", value: $p.compactOverlay)
             }
             SettingsCard(title: "音频波形") {
                 SettingToggle(title: "显示实时波形", detail: "在悬浮窗底部显示当前播放器的音频波形；首次开启时 macOS 会请求系统音频录制权限。", value: $p.overlayWaveformEnabled)
+                SpectrumPicker(p: p)
                 if p.overlayWaveformEnabled {
-                    SettingRow(title: "波形颜色", detail: "白色在浅色玻璃上带细暗边；封面彩色使用当前歌曲的配色。") {
-                        Picker("波形颜色", selection: $p.overlayWaveformStyle) {
-                            ForEach(OverlayWaveformStyle.allCases) { Text($0.title).tag($0) }
-                        }.labelsHidden().frame(width: 140)
-                    }
                     if !p.overlayWaveformStatus.isEmpty {
                         SettingRow(title: "音频采集", detail: p.overlayWaveformStatus) {
                             Button("重试") { model.overlay?.retryWaveform() }
@@ -314,34 +311,44 @@ struct PreferencesView: View {
     private var lyricSettings: some View {
         @Bindable var p = model.preferences
         return Group {
-            LyricTypographySettings(preferences: p)
-            SettingsCard(title: "文字") {
-                SettingToggle(title: "显示翻译", detail: "在有翻译的歌词中显示译文，同时影响主窗口和悬浮窗。", value: $p.showTranslation)
-                SettingRow(title: "中文显示", detail: "只转换界面中的简繁体，不改写原歌词文件。") {
-                    Picker("中文显示", selection: $p.conversion) {
-                        ForEach(["原文", "简体", "繁體"], id: \.self) { Text($0) }
-                    }.labelsHidden().frame(width: 110)
+            Picker("歌词设置", selection: $lyricTab) {
+                Text("字体与配色").tag(0)
+                Text("排版与读音").tag(1)
+                Text("同步").tag(2)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 350)
+            if lyricTab == 0 {
+                LyricTypographySettings(preferences: p)
+            } else if lyricTab == 1 {
+                SettingsCard(title: "读音与倒计时") { ReadingSettings(p: p) }
+                SettingsCard(title: "文字") {
+                    SettingToggle(title: "显示翻译", detail: "在有翻译的歌词中显示译文，同时影响主窗口和悬浮窗。", value: $p.showTranslation)
+                    SettingRow(title: "中文显示", detail: "只转换界面中的简繁体，不改写原歌词文件。") {
+                        Picker("中文显示", selection: $p.conversion) {
+                            ForEach(["原文", "简体", "繁體"], id: \.self) { Text($0) }
+                        }.labelsHidden().frame(width: 110)
+                    }
+                    SettingSlider(title: "主窗口歌词字号", detail: "调整应用内原文的大小，长句自动换行。", value: $p.mainLyricFontSize, range: 20...42)
+                    MainLyricPositionSettings(preferences: p)
+                    if p.showTranslation { SettingSlider(title: "主窗口翻译字号", detail: "独立调整应用内译文大小。", value: $p.mainTranslationFontSize, range: 11...24) }
                 }
-                SettingSlider(title: "主窗口歌词字号", detail: "调整应用内原文的大小，长句自动换行。", value: $p.mainLyricFontSize, range: 20...42)
-                MainLyricPositionSettings(preferences: p)
-                if p.showTranslation { SettingSlider(title: "主窗口翻译字号", detail: "独立调整应用内译文大小。", value: $p.mainTranslationFontSize, range: 11...24) }
-            }
-            SettingsCard(title: "悬浮窗文字") {
-                SettingSlider(title: "当前句字号", detail: "调整主歌词大小，辅助行保留独立字号。", value: $p.fontSize, range: 18...42)
-                SettingRow(title: "辅助内容", detail: "“翻译或下一句”优先显示译文，没有译文时显示下一句；“仅翻译”不会回退。") {
-                    Picker("辅助内容", selection: $p.overlaySecondaryMode) {
-                        ForEach(OverlaySecondaryMode.allCases) { Text($0.title).tag($0) }
-                    }.labelsHidden().frame(width: 150)
+                SettingsCard(title: "悬浮窗文字") {
+                    SettingSlider(title: "当前句字号", detail: "调整主歌词大小，辅助行保留独立字号。", value: $p.fontSize, range: 18...42)
+                    SettingRow(title: "辅助内容", detail: "开启罗马音后，翻译行也会显示读音。选“翻译或下一句”时，缺少两者就显示下一句。") {
+                        Picker("辅助内容", selection: $p.overlaySecondaryMode) {
+                            ForEach(OverlaySecondaryMode.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().frame(width: 150)
+                    }
+                    if (p.showTranslation || p.showRomanization) && p.overlaySecondaryMode.supportsTranslation { SettingSlider(title: "翻译字号", detail: "调整悬浮窗译文大小，长译文最多显示两行。", value: $p.translationFontSize, range: 10...24) }
+                    if p.overlaySecondaryMode.supportsNext { SettingSlider(title: "下一句字号", detail: "调整下一句预览大小，换句时会放大并上移为当前句。", value: $p.nextLineFontSize, range: 10...24) }
                 }
-                if p.showTranslation && p.overlaySecondaryMode.supportsTranslation { SettingSlider(title: "翻译字号", detail: "调整悬浮窗译文大小，长译文最多显示两行。", value: $p.translationFontSize, range: 10...24) }
-                if p.overlaySecondaryMode.supportsNext { SettingSlider(title: "下一句字号", detail: "调整下一句预览大小，换句时会放大并上移为当前句。", value: $p.nextLineFontSize, range: 10...24) }
-            }
-            SettingsCard(title: "悬浮窗文字间距") {
-                OverlayTextSpacingSettings(preferences: p)
-            }
-            SettingsCard(title: "同步") {
-                GlobalLyricOffsetSettings(preferences: p)
-                SettingRow(title: "单曲歌词偏移", detail: "在主窗口底部、悬浮窗的“歌词同步”或菜单栏调整；在通用偏移的基础上微调当前歌曲。", impact: "单曲偏移保存到当前歌词文件，重置单曲不会清除通用偏移。") { EmptyView() }
+                SettingsCard(title: "悬浮窗文字间距") {
+                    OverlayTextSpacingSettings(preferences: p)
+                }
+            } else {
+                SettingsCard(title: "同步") {
+                    GlobalLyricOffsetSettings(preferences: p)
+                    SettingRow(title: "单曲歌词偏移", detail: "在主窗口底部、悬浮窗的“歌词同步”或菜单栏调整；在通用偏移的基础上微调当前歌曲。", impact: "单曲偏移保存到当前歌词文件，重置单曲不会清除通用偏移。") { EmptyView() }
+                }
             }
         }
     }
@@ -349,6 +356,7 @@ struct PreferencesView: View {
     private var effectSettings: some View {
         @Bindable var p = model.preferences
         return Group {
+            SettingsCard(title: "沉浸全屏与背景") { StageSettings(p: p, model: model) }
             SettingsCard(title: "动态效果") {
                 if systemReduceMotion {
                     Label("macOS 已开启减少动态效果，应用内动效暂时受系统设置限制。", systemImage: "info.circle")

@@ -2,7 +2,9 @@ import Foundation
 import LyricsCore
 
 extension Lyrics {
-    func merge(translation: Lyrics) {
+    func merge(translation: Lyrics) { mergeAligned(translation, tag: .translation()) }
+
+    func mergeAligned(_ translation: Lyrics, tag: LyricsLine.Attachments.Tag) {
         // Match nearby timestamps one-to-one. Bound tolerance by neighboring
         // lines so a close translation cannot jump to a fast adjacent lyric.
         var used = Set<Int>()
@@ -17,10 +19,10 @@ extension Lyrics {
             guard abs(lines[index].position - translated.position) <= tolerance else { continue }
             let value = translated.content.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty, value != "//", value != lines[index].content else { continue }
-            lines[index].attachments[.translation()] = translated.content
+            lines[index].attachments[tag] = translated.content
             used.insert(index)
         }
-        if !used.isEmpty { metadata.attachmentTags.insert(.translation()) }
+        if !used.isEmpty { metadata.attachmentTags.insert(tag) }
     }
 
     /// merge without maching timetag

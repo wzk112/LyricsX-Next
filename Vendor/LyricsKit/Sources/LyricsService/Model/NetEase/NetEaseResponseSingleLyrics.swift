@@ -3,6 +3,8 @@ import Foundation
 struct NetEaseResponseSingleLyrics: Decodable {
     let lrc: Lyric?
     let klyric: Lyric?
+    let romalrc: Lyric?
+    let yromalrc: Lyric?
     let tlyric: Lyric?
     let lyricUser: User?
     let yrc: Lyric?

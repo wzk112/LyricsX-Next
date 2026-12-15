@@ -116,7 +116,7 @@ final class OverlayViewport {
         guard document.lines.indices.contains(index) else { return .init() }
         let line = document.lines[index]
         return p.overlaySecondaryMode.content(
-            translation: p.showTranslation && line.hasTranslation ? line.translation.map(p.text) : nil,
+            translation: p.overlaySubtitle(line),
             next: document.lines.indices.contains(index + 1) ? p.text(document.lines[index + 1].text) : nil)
     }
     static func visibleHeight(document: LyricsDocument, index: Int, preferences p: Preferences, maximumWidth: Double) -> Double {
@@ -159,7 +159,8 @@ final class OverlayViewport {
         guard !p.overlayWaveformEnabled else { return normal }
         let visible = OverlayTextMeasure.visibleHeight(document: document, index: index,
             preferences: p, maximumWidth: maximumWidth)
-        return max(normal, visible + centeredChromeHeight)
+        let chrome = p.compactOverlay && !p.overlayShowSongInfo && p.overlayAdaptiveSize ? 54.0 : centeredChromeHeight
+        return chrome == centeredChromeHeight ? max(normal, visible + chrome) : visible + chrome
     }
 }
 

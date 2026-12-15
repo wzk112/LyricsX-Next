@@ -50,7 +50,7 @@ struct LyricTypography: Equatable {
         let rgb = linearRGB(hex)
         return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
     }
-    private static func readableInk(_ hex: String, luminance range: ClosedRange<Double>) -> String {
+    static func readableInk(_ hex: String, luminance range: ClosedRange<Double>) -> String {
         let linear = linearRGB(hex)
         let value = luminance(hex)
         let target = min(range.upperBound, max(range.lowerBound, value))

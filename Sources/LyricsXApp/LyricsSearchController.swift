@@ -55,6 +55,7 @@ import LyricsXServices
         query = currentQuery; results = []; sourceStatuses = []; previewCandidate = nil
         retainedPreviousResults = false; error = "歌曲已切换，请重新搜索。"
     }
+    func clearPreview() { previewCandidate = nil }
     func preview(_ candidate: LyricCandidate) {
         guard !retainedPreviousResults, results.contains(where: { $0.id == candidate.id }) else { return }
         previewCandidate = candidate

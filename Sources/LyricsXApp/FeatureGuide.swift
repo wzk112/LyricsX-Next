@@ -47,24 +47,38 @@ struct GuidePage: Identifiable {
 
 enum GuideContent {
     // Changed only when the introduction itself is revised, never for a routine rebuild.
-    static let revision = "touch-bar-43"
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0.43"
+    static let revision = "stage-210"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1.0"
     static let displayVersion = Bundle.main.object(forInfoDictionaryKey: "LyricsXReleaseVersion") as? String ?? version
+    static let release210Pages: [GuidePage] = [
+        .init(id: "stage210", title: "把一首歌铺满屏幕", subtitle: "主窗口右上角 → 沉浸全屏 · 设置 → 动效", symbol: "sparkles", points: [
+            "点双箭头进入全屏，移动鼠标切换极光、星轨或潮汐，按 Esc 退出。可让背景配色跟随封面。",
+            "换句时原文先到位，读音和译文随后淡入。快唱缩短过渡，长音轻轻上浮发光。纯文本可滚动，无歌词时看封面和歌名。",
+            "主窗口右上角的“流光”只控制窗口背景。节奏联动默认开启，首次使用动态背景时可能请求系统音频录制权限。下方是静态示例。"], illustration: ""),
+        .init(id: "reading210", title: "看读音，也知道何时接唱", subtitle: "设置 → 歌词 → 排版与读音", symbol: "textformat", points: [
+            "罗马音优先使用歌词自带的读音。日语、韩语还可在本机转写，结果可能不准确。主窗口和全屏能同时显示译文。",
+            "前奏和有结束标记的间奏满 6 秒时，显示名称和倒计时。只有逐行时间且两句相隔至少 14 秒时，最后 4 秒提示下句。",
+            "按 ⌘F 搜索歌词，筛选逐字、双语或自带读音的版本。点选列表可预览，点“应用当前歌词”才会更换。"], illustration: ""),
+        .init(id: "spectrum210", title: "看清每个频段的起伏", subtitle: "设置 → 悬浮窗 → 音频波形、尺寸", symbol: "waveform", points: [
+            "在曲线和柱形间切换，低频在左、高频在右。实时波形与背景节奏联动可以分别开启，同时使用时共用一次音频采集。",
+            "封面彩色会过滤杂点，随玻璃明暗调整。柱形间距随窗口宽度调整。设置 → 歌词 → 字体与配色还能让歌词跟随封面。",
+            "自动高度开启时也能调整宽度。关闭顶部歌曲信息和波形后，可以开启精简留白。"], illustration: "")
+    ]
     static let tutorial: [GuidePage] = [
         .init(id: "start", title: "播放音乐，歌词自动出现", subtitle: "先播放一首歌", symbol: "play.circle", points: [
             "打开 Apple Music、Spotify、网易云或 QQ 音乐播放歌曲，即可自动同步歌词。自动识别不包含浏览器。",
             "没有识别到播放器？前往“设置 → 播放器”选择来源或重新连接。系统询问控制播放器的权限时，请允许。",
             "应用会自动搜索并保存歌词。等待歌词时显示三个点，纯音乐或没有歌词时显示歌曲信息。"], illustration: "player"),
         .init(id: "main", title: "主窗口与菜单栏", subtitle: "播放、切歌和查看歌词", symbol: "text.quote", points: [
-            "点击歌词可跳到那一句；底部可以播放、暂停、切歌和拖动进度。在“设置 → 歌词 → 文字”可将主窗口当前歌词设为居中、上方或自定义百分比（5%–95%，越小越靠上），手动滚动后可返回正在唱的地方。",
+            "点击歌词可跳到那一句；底部可以播放、暂停、切歌和拖动进度。在“设置 → 歌词 → 排版与读音 → 文字”可将主窗口当前歌词设为居中、上方或自定义百分比（5%–95%，越小越靠上），手动滚动后可返回正在唱的地方。",
             "关闭主窗口也能继续看悬浮歌词。菜单栏歌词、Dock 图标和登录启动，可在“设置 → 通用”调整。",
             "默认 ⌥⌘O 打开主窗口，⌥⌘L 显示或隐藏悬浮窗。在“设置 → 通用”可自定义或清除全局快捷键；清除后，可重新打开应用进入主窗口。"], illustration: "player"),
         .init(id: "search", title: "选择合适的歌词", subtitle: "点击放大镜，或按 ⌘F", symbol: "magnifyingglass", points: [
-            "输入歌名或歌手，点“预览”查看效果，再点“应用当前歌词”使用。列表会保持打开，方便继续挑选。",
+            "输入歌名或歌手，点选左侧版本查看效果，再点“应用当前歌词”使用。列表会保持打开，方便继续挑选。",
             "“完整搜索”会查找更多版本，但可能需要更久；平时保持关闭即可。",
             "下方可调整来源顺序、逐字或双语优先。Apple Music 云端歌词需在“设置 → 搜索”主动开启并登录，歌词格式取决于歌曲。改好后可对当前歌曲重新搜索。"], illustration: "search"),
         .init(id: "overlay", title: "把歌词放在桌面上", subtitle: "设置 → 悬浮窗", symbol: "rectangle.on.rectangle", points: [
-            "悬浮窗显示在其他窗口上方，可随长句自动换行并平滑调整高度。关闭波形时歌词内容会在玻璃窗中居中；关闭自动高度后可手动调整宽度。",
+            "悬浮窗显示在其他窗口上方，可随长句自动换行并平滑调整高度。关闭波形时歌词内容会在玻璃窗中居中；自动高度开启时也能调整宽度。",
             "解锁后拖动窗口，锁定后避免误拖。“点击穿透”让你直接操作后面的应用，并自动锁定位置。",
             "锁定时可开启“鼠标经过时隐藏”，离开后恢复。也可以选择暂停播放时隐藏。"], illustration: "overlay"),
         .init(id: "waveform", title: "可选的悬浮窗音频波形", subtitle: "设置 → 悬浮窗", symbol: "waveform", points: [
@@ -75,11 +89,11 @@ enum GuideContent {
             "Liquid Glass 使用高透玻璃、原生亮边与边缘折射，保持统一外观；磨砂阅读可单独选择深色、浅色或跟随系统。",
             "Liquid Glass 的透明度调节用于减淡底色，保留完整折射；磨砂阅读还可调节磨砂强度。",
             "实际效果会随桌面背景变化。系统开启“降低透明度”时，会使用实色背景。"], illustration: "style"),
-        .init(id: "fonts", title: "换上喜欢的字体", subtitle: "设置 → 歌词 → 字体与颜色", symbol: "textformat", points: [
+        .init(id: "fonts", title: "换上喜欢的字体", subtitle: "设置 → 歌词 → 字体与配色", symbol: "textformat", points: [
             "选择此 Mac 已安装的字体，主窗口和悬浮窗会一起更换，下方可实时预览排版。",
             "主窗口、悬浮窗、翻译和下一句的字号可分别调整。缺少字符或字体被卸载时，会使用系统字体。",
             "点击“恢复字体与颜色”可回到默认外观。"], illustration: "font"),
-        .init(id: "colors", title: "原文与辅助文字分别选色", subtitle: "设置 → 歌词 → 字体与颜色", symbol: "paintpalette", points: [
+        .init(id: "colors", title: "原文与辅助文字分别选色", subtitle: "设置 → 歌词 → 字体与配色", symbol: "paintpalette", points: [
             "“当前歌词颜色”控制原文；“翻译与下一句颜色”控制辅助文字，两组颜色可分别设置。",
             "修改后立即生效并保存。Liquid Glass 使用自定义颜色或封面配色时不额外改色，恢复默认配色后自动优化可读性。",
             "若手动颜色选项变灰，请先关闭“跟随封面主题色”。"], illustration: "colors"),
@@ -115,6 +129,7 @@ enum GuideContent {
             "配备内置 Touch Bar 的 MacBook Pro 可显示歌词、封面和播放控制，无需插件。默认关闭，下方可直接开启。",
             "逐字高亮需要歌词本身带时间标记。长句会随播放滚动；暂停、跳转和单曲／通用偏移沿用当前歌词设置。",
             "可单独开启实验性后台入口，切到其他应用后点按控制条中的歌词图标展开。“打开预览”可查看当前歌曲的正式控件，不能代替实体 Touch Bar 验证。"], illustration: "touchBar43"),
+        release210Pages[0], release210Pages[1], release210Pages[2],
         .init(id: "privacy", title: "帮助与更新", subtitle: "设置 → 关于，可随时重看", symbol: "info.circle", points: [
             "搜索时会向启用的歌词来源发送歌名、歌手和时长。不需要的来源可在设置中关闭。",
             "实时波形需在“设置 → 悬浮窗”主动开启，首次使用可能请求系统音频录制权限；打开本指南不会采集音频。开发者选项包含文件管理、来源令牌、帧率与可选 Flexbar 连接。来源令牌保存在系统钥匙串中。",
@@ -122,7 +137,7 @@ enum GuideContent {
     ]
     // Add new release entries here; a version jump includes every intervening
     // entry, while a first upgrade from versions without receipts gets a recap.
-    static let releases: [(version: String, page: GuidePage)] = release43Pages.map { ("2.0.43", $0) } + release42Pages.map { ("2.0.42", $0) } + release41Pages.map { ("2.0.41", $0) } + release40Pages.map { ("2.0.40", $0) } + release39Pages.map { ("2.0.39", $0) } + [
+    static let releases: [(version: String, page: GuidePage)] = release210Pages.map { ("2.1.0", $0) } + release43Pages.map { ("2.0.43", $0) } + release42Pages.map { ("2.0.42", $0) } + release41Pages.map { ("2.0.41", $0) } + release40Pages.map { ("2.0.40", $0) } + release39Pages.map { ("2.0.39", $0) } + [
         ("2.0.38", .init(id: "waveform38", title: "悬浮窗音频波形", subtitle: "新增 · 设置 → 悬浮窗", symbol: "waveform", points: [
             "在“设置 → 悬浮窗”可开启实时音频波形，选择白色或封面彩色；默认关闭，不会因升级自动开始采集。",
             "首次开启时 macOS 可能请求系统音频录制权限。波形仅尝试读取当前识别播放器的音频，暂停、隐藏或减少动态效果时停止。",
@@ -170,7 +185,7 @@ enum GuideContent {
         ("2.0.34", .init(id: "font34", title: "自定义字体与实时预览", subtitle: "新增 · 设置 → 歌词", symbol: "textformat", points: [
             "选择本机字体，主窗口与悬浮窗一起更换；原文、翻译和下一句的字号可分别调整。",
             "设置里可实时查看排版，也能一键恢复默认字体与颜色。缺少字符时自动使用系统字体。"], illustration: "font")),
-        ("2.0.34", .init(id: "color34", title: "原文与辅助文字分别选色", subtitle: "新增 · 设置 → 歌词 → 字体与颜色", symbol: "paintpalette", points: [
+        ("2.0.34", .init(id: "color34", title: "原文与辅助文字分别选色", subtitle: "新增 · 设置 → 歌词 → 字体与配色", symbol: "paintpalette", points: [
             "自定义原文颜色，以及翻译与下一句的颜色，两个窗口同步生效并自动保存。",
             "保留逐字明暗高亮和长音辉光。预览中可以直接检查配色是否清楚。"], illustration: "colors")),
         ("2.0.34", .init(id: "word34", title: "逐字歌词，两种颜色", subtitle: "新增 · 设置 → 歌词 → 逐字独立配色", symbol: "character.cursor.ibeam", points: [
@@ -180,7 +195,7 @@ enum GuideContent {
             "从当前歌曲封面提取歌词配色，用明暗区分已唱与未唱；切歌时自动更新，无封面时用中性色。",
             "自动配色不会覆盖手动颜色，关闭即可恢复。主窗口背景取色也更鲜明，减少灰黑感。"], illustration: "theme")),
         ("2.0.34", .init(id: "search34", title: "先预览，再应用歌词", subtitle: "新增 · 放大镜或 ⌘F", symbol: "magnifyingglass", points: [
-            "点“预览”，右侧按实际播放进度显示歌词和翻译，不替换正式歌词，也不保存。",
+            "点选一个版本，右侧按实际播放进度显示歌词和翻译，不替换正式歌词，也不保存。",
             "满意后点“应用当前歌词”。列表保持打开，可继续比较版本；点“完成”才关闭。",
             "修复应用后马上消失的问题。手动应用会恢复这首歌的显示，切歌后旧结果不能误用到新歌。"], illustration: "search")),
         ("2.0.34", .init(id: "settings34", title: "设置更清楚、更好操作", subtitle: "改进 · 设置", symbol: "slider.horizontal.3", points: [
@@ -244,7 +259,7 @@ enum GuideContent {
     ]
 
     static let release40Pages: [GuidePage] = [
-        .init(id: "position40", title: "自定义主歌词位置", subtitle: "新增 · 设置 → 歌词 → 文字 → 主窗口当前歌词位置", symbol: "text.aligncenter", points: [
+        .init(id: "position40", title: "自定义主歌词位置", subtitle: "新增 · 设置 → 歌词 → 排版与读音 → 文字 → 主窗口当前歌词位置", symbol: "text.aligncenter", points: [
             "在居中和上方之外，可选择自定义百分比：5%–95%，数值越小越靠上。滑块和数值输入均可使用。",
             "切回预设仍保留自定义数值；靠近边缘时调整淡出范围，首尾歌词、长句、翻译和窗口缩放均按所选位置对齐。",
             "下方控制实际设置；演示使用独立播放会话，不改变正在播放的歌曲。"], illustration: "livePlayer"),
@@ -279,7 +294,7 @@ enum GuideContent {
         updates(after: previous)
     }
     // The previous public version defines the manual current-release introduction.
-    static let latestBaseline: String? = "2.0.42"
+    static let latestBaseline: String? = "2.0.43"
     static func updates(after previous: String?) -> [GuidePage] {
         let pages = releases.filter { entry in
             guard let previous else { return true }
@@ -517,7 +532,7 @@ private struct GuideQuickSettings: View {
     let page: String
     @Bindable var preferences: Preferences
     let model: AppModel?
-    private var available: Bool { ["main", "search", "overlay", "style", "text", "theme", "effects", "waveform", "waveform38", "performanceFlexbar38", "flexbar", "touchbar", "touchBar43", "backgroundTouchBar43", "position39", "position40", "spacing40", "globalOffset42", "colors39", "transitions39", "search41", "players41", "overlay41", "waveform41"].contains(page) }
+    private var available: Bool { ["stage210", "reading210", "spectrum210", "main", "search", "overlay", "style", "text", "theme", "effects", "waveform", "waveform38", "performanceFlexbar38", "flexbar", "touchbar", "touchBar43", "backgroundTouchBar43", "position39", "position40", "spacing40", "globalOffset42", "colors39", "transitions39", "search41", "players41", "overlay41", "waveform41"].contains(page) }
     var body: some View {
         if available {
             VStack(alignment: .leading, spacing: 10) {
@@ -531,6 +546,14 @@ private struct GuideQuickSettings: View {
     }
     @ViewBuilder private var controls: some View {
         switch page {
+        case "stage210":
+            StageSettings(p: preferences, model: model)
+        case "reading210":
+            ReadingSettings(p: preferences)
+        case "spectrum210":
+            SettingToggle(title: "显示实时波形", detail: "首次开启可能请求系统音频录制权限。", value: $preferences.overlayWaveformEnabled)
+            SpectrumPicker(p: preferences)
+            SettingToggle(title: "精简留白", detail: "自动高度开启且隐藏顶部歌曲信息和波形时生效。", value: $preferences.compactOverlay)
         case "waveform", "waveform38", "waveform41":
             SettingToggle(title: "显示实时波形", detail: "开启后才尝试采集当前播放器音频，首次可能请求 macOS 系统音频录制权限。", value: $preferences.overlayWaveformEnabled)
             SettingRow(title: "波形颜色", detail: "白色或封面多色渐变，沿悬浮窗底部显示。") {

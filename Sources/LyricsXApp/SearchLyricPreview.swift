@@ -47,10 +47,19 @@ struct SearchLyricPreview: View {
                     }
                 }
             } else {
-                ContentUnavailableView("选择一个版本", systemImage: "text.quote", description: Text("点击左侧“预览”，在这里查看歌词。"))
+                ContentUnavailableView("选择一个版本", systemImage: "text.quote", description: Text("点选左侧版本，查看歌词和时间轴。"))
             }
-        }.padding(16).frame(maxHeight: .infinity)
-            .background(Color(white: colorScheme == .dark ? 0.075 : 0.97), in: .rect(cornerRadius: 16))
+        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                let tint = LyricTypography.color(model.preferences.artworkTheme?.accent ?? "6F759B")
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Color(white: colorScheme == .dark ? 0.08 : 0.985))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18)
+                            .fill(LinearGradient(colors: [tint.opacity(colorScheme == .dark ? 0.28 : 0.12), .clear],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+            }
             .hdrDisplayScope(requested: model.preferences.lyricEmphasis.usesHDR)
             .background(WindowVisibilityReader { visible = $0 })
             .onDisappear { visible = false }
@@ -71,6 +80,10 @@ struct SearchLyricPreview: View {
                                 .font(typography.font(size: 21))
                                 .environment(\.lyricWordColors, typography.wordColors)
                                 .foregroundStyle(typography.primary.opacity(active ? 1 : 0.55))
+                            if model.preferences.showRomanization, let reading = LyricReadings.reading(line) {
+                                Text(reading).font(.system(size: 13, weight: .medium, design: .rounded))
+                                    .foregroundStyle(typography.secondary.opacity(active ? 0.88 : 0.6))
+                            }
                             if model.preferences.showTranslation, let translation = line.translation {
                                 Text(model.preferences.text(translation))
                                     .font(typography.font(size: 12, weight: .medium))

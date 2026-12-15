@@ -3,14 +3,33 @@ import LyricsXCore
 
 enum LyricMotion {
     static let response = 0.82
+    static let fastResponse = 0.21
     static let damping = 0.86
     static let arrivalCurve = UnitCurve.bezier(startControlPoint: .init(x: 0.22, y: 0), endControlPoint: .init(x: 0.18, y: 1))
     static let overlayArrivalCurve = UnitCurve.bezier(startControlPoint: .init(x: 0.28, y: 0), endControlPoint: .init(x: 0.30, y: 1))
     static var animation: Animation { .spring(response: response, dampingFraction: damping, blendDuration: 0.2) }
 
+    /// A one-second line can still start with twelve rapid syllables.
+    /// Count distinct timed attacks, ignoring punctuation and parallel cues.
+    static func hasFastOpening(_ line: LyricLine) -> Bool {
+        guard line.words.count >= 4 else { return false }
+        var count = 0, last = -Double.infinity
+        for cue in line.words.prefix(12) {
+            guard cue.start <= line.time + 0.46 else { break }
+            guard cue.end > cue.start, cue.start > last, cue.start >= line.time - 0.05,
+                  cue.text.rangeOfCharacter(from: .alphanumerics) != nil else { continue }
+            count += 1
+            if count == 4 { return true }
+            last = cue.start
+        }
+        return false
+    }
+
     static func followResponse(lines: [LyricLine], index: Int?) -> Double {
-        guard let index, lines.indices.contains(index), lines.indices.contains(index + 1) else { return response }
-        return min(response, max(0.025, (lines[index + 1].time - lines[index].time) * 0.8))
+        guard let index, lines.indices.contains(index) else { return response }
+        let limit = hasFastOpening(lines[index]) ? fastResponse : response
+        guard lines.indices.contains(index + 1) else { return limit }
+        return min(limit, max(0.025, (lines[index + 1].time - lines[index].time) * 0.8))
     }
 
     static func following(lines: [LyricLine], index: Int?) -> Animation {

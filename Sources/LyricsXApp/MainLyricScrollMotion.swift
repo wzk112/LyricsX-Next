@@ -19,6 +19,7 @@ struct MainLyricFollowInput: Equatable {
         let primaryFontSize: Double
         let translationFontSize: Double
         let showTranslation: Bool
+        var showRomanization = false
         let fontName: String
         let conversion: String
     }
@@ -71,9 +72,9 @@ struct MainLyricRowAppearance: Equatable {
         active = index == current
         let distance = min(3, abs(index - (current ?? 0)))
         scale = active ? 1 : 0.96
-        blur = reduced || browsing || active ? 0 : min(2.05, Double(distance) * 0.7)
-        primaryOpacity = active ? 1 : browsing ? 0.55 : distance <= 1 ? 0.25 : 0.15
-        translationOpacity = active ? 0.65 : 0.25
+        blur = reduced || browsing || active ? 0 : min(2.05, Double(distance) * 0.48)
+        primaryOpacity = active ? 1 : browsing ? 0.55 : distance <= 1 ? (index > (current ?? 0) ? 0.52 : 0.37) : 0.20
+        translationOpacity = active ? 0.77 : (distance <= 1 ? 0.35 : 0.19)
     }
 }
 
@@ -96,5 +97,50 @@ struct MainLyricRowMotion: ViewModifier {
                 if reduced || !onScreen { transaction.disablesAnimations = true }
             }
             .onScrollVisibilityChange(threshold: 0.01) { onScreen = $0 }
+    }
+}
+
+/// One scroll target per phrase, even if the file repeats the phrase at
+/// every syllable. Keep all original cue indices for timing and seeking.
+struct MainLyricRows {
+    let starts: [LyricLine]
+    let rowForCue: [Int]
+
+    init(lines: [LyricLine], transform: (String) -> String) {
+        var starts = [LyricLine](), rows = [Int]()
+        var previous = ""
+        for (i, line) in lines.enumerated() {
+            let text = transform(line.text)
+            if i == 0 || !LyricLinePresentation.grows(from: previous, to: text, interval: line.time - lines[i - 1].time) {
+                starts.append(line)
+            }
+            rows.append(starts.count - 1)
+            previous = text
+        }
+        self.starts = starts
+        self.rowForCue = rows
+    }
+
+    func row(at cue: Int?) -> Int? {
+        guard let cue, rowForCue.indices.contains(cue) else { return nil }
+        return rowForCue[cue]
+    }
+
+    func range(of row: Int) -> ClosedRange<Int> {
+        let end = row + 1 < starts.count ? starts[row + 1].id : rowForCue.count
+        return starts[row].id...(end - 1)
+    }
+
+    // LyricsScrollContent is keyed by track and document. Recompute only
+    // for a script conversion change, never for every position sample.
+    @MainActor final class Cache {
+        private var cached: (conversion: String, rows: MainLyricRows)?
+        func rows(for doc: LyricsDocument, preferences: Preferences) -> MainLyricRows {
+            if let cached, cached.conversion == preferences.conversion,
+               cached.rows.rowForCue.count == doc.lines.count { return cached.rows }
+            let rows = MainLyricRows(lines: doc.lines, transform: preferences.text)
+            cached = (preferences.conversion, rows)
+            return rows
+        }
     }
 }

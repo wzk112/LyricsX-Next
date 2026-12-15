@@ -91,6 +91,10 @@ extension LyricsProviders.NetEase: _LyricsProvider {
             throw LyricsProviderError.processingFailed(reason: "No valid lyric content found in NetEase response.")
         }
 
+        if let reading = (singleLyricsResponse.yromalrc?.fixedLyric).flatMap(Lyrics.init(_:))
+            ?? (singleLyricsResponse.romalrc?.fixedLyric).flatMap(Lyrics.init(_:)) {
+            lyrics.mergeAligned(reading, tag: .init("roma"))
+        }
         lyrics.applyMetadata(
             title: token.value.name,
             artist: token.value.artists.first?.name,

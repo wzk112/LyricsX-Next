@@ -124,6 +124,33 @@ private struct ThemeRepository: LyricsRepository {
         #expect(ink[2] > ink[0] && ink[2] > ink[1])
         #expect(ArtworkTheme.neutral.waveformColors == ["FFFFFF", "BFC7D5", "FFFFFF"])
     }
+    @Test func isolatedSpecksAndThinFramesCannotDisplaceARealAccent() throws {
+        let art = try canvas { context in
+            fill(context, 1, 0, 0)
+            fill(context, 0.1, 0.1, 0.1, rect: .init(x: 2, y: 2, width: 60, height: 60))
+            for x in stride(from: 4, to: 60, by: 4) {
+                for y in stride(from: 4, to: 60, by: 4) {
+                    fill(context, 0, 1, 0, rect: .init(x: x, y: y, width: 1, height: 1))
+                }
+            }
+            fill(context, 0, 0.2, 1, rect: .init(x: 26, y: 25, width: 7, height: 7))
+        }
+        let theme = ArtworkThemeExtractor.extract(art)
+        #expect(theme.palette.count == 1)
+        #expect(theme.accent == "0033FF")
+    }
+
+    @Test func darkBlueAndPaleYellowRetainHueOnBothGlassAppearances() throws {
+        let dark = ArtworkThemeExtractor.extract(try image(0.01, 0.05, 0.18))
+        let ink = components(dark.waveformColors[0])
+        #expect(ink[2] - ink[0] > 0.5)
+        let yellow = ArtworkThemeExtractor.extract(try image(1, 0.94, 0.4))
+        let lightInk = yellow.waveformInks(lightGlass: true)[0]
+        #expect(LyricTypography.luminance(lightInk) <= 0.175)
+        #expect(components(lightInk)[0] > components(lightInk)[2] + 0.2)
+        #expect(yellow.waveformInks(lightGlass: false) == yellow.waveformColors)
+    }
+
     @Test func automaticPaletteNeverOverwritesManualSettingsAndLateArtCannotWin() async throws {
         let suite = "LyricsXThemeTests-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

@@ -8,6 +8,7 @@ struct LyricEmphasisOptions: Equatable, Sendable {
     var hdrBrightness = 1.6
     var reduced = false
     var compactHalo = false
+    var stage = false
     var usesHDR: Bool { glow && hdr && !reduced }
 }
 
@@ -19,10 +20,37 @@ struct LyricEmphasisFrame: Equatable {
     let lift: Double
     let glow: Double
 
-    init(cue: WordCue, time: Double, options: LyricEmphasisOptions, characterPhase: Double = 0) {
+    init(cue: WordCue, time: Double, options: LyricEmphasisOptions, characterPhase: Double = 0,
+         typicalDuration: Double = 0.35) {
         progress = cue.progress(at: time)
         let duration = cue.end - cue.start
         let singing = time.isFinite && time >= cue.start && time < cue.end && duration > 0
+        if options.stage {
+            // Projected type makes even a small per-syllable pulse distracting.
+            // Give short syllables only the timed ink sweep. On a slow line a
+            // hold must also stand out from its neighbours to earn a full halo.
+            guard singing, !options.reduced, duration > 0.45 else {
+                scale = 1; lift = 0; glow = 0
+                return
+            }
+            let relative = Self.smooth((duration / max(0.12, typicalDuration) - 1.06) / 1.12)
+            let held = Self.smooth((duration - 0.45) / 1.15)
+            let strength = held * (0.23 + 0.77 * relative)
+            let delay = 0.65 * min(1, max(0, characterPhase))
+            let phase = min(1, max(0, (progress - delay) / (1 - delay)))
+            // The baseline rises first. The lettering opens a little later
+            // and the rim trails it, with a longer release for held vowels.
+            // All three envelopes leave the lyric file's ink timing intact.
+            let liftPhase = StageCurve.ease(phase / 0.59, power: 2.6)
+                * (1 - Self.smoother((phase - 0.43) / 0.57))
+            let scalePhase = Self.smoother((phase - 0.05) / 0.50)
+                * (1 - Self.smoother((phase - 0.55) / 0.45))
+            lift = options.lift ? strength * 0.041 * liftPhase : 0
+            scale = options.lift ? 1 + strength * 0.018 * scalePhase : 1
+            glow = options.glow ? strength * 0.76 * Self.smoother((phase - 0.13) / 0.47)
+                * (1 - Self.smoother((phase - 0.60) / 0.40)) : 0
+            return
+        }
         // Stagger only the visual envelope. The karaoke reveal continues to
         // use the original cue timing, including after a pause or direct seek.
         let delay = 0.22 * min(1, max(0, characterPhase))
@@ -39,6 +67,15 @@ struct LyricEmphasisFrame: Equatable {
         // EDR adds brightness; it must not weaken the ordinary halo when
         // macOS has little extra headroom and tone-maps the highlight down.
         glow = options.glow && !options.reduced ? emphasis : 0
+    }
+
+    static func typicalDuration(_ words: [WordCue]) -> Double {
+        let durations = words.compactMap { word -> Double? in
+            let d = word.end - word.start
+            guard d.isFinite, d > 0, word.text.rangeOfCharacter(from: .alphanumerics) != nil else { return nil }
+            return d
+        }.sorted()
+        return durations.count >= 3 ? durations[(durations.count - 1) / 2] : 0.35
     }
 
     // Zero velocity and acceleration at both ends avoid a visible kick when
@@ -110,6 +147,7 @@ struct TimedLyricFragment: Equatable {
 private struct TimedWordAttribute: TextAttribute {
     let id: Int
     let cue: WordCue
+    let typicalDuration: Double
 }
 
 private struct ArrivalAttribute: TextAttribute { let fresh: Bool }
@@ -123,16 +161,18 @@ struct TimedLyricLabel: View, Equatable {
     let text: String
     var arrival: LyricLinePresentation?
     var ink: Color?
+    var stage = false
     var body: some View {
         var cursor = 0
         var result = Text("")
+        let typical = stage ? LyricEmphasisFrame.typicalDuration(line.words) : 0.35
         for (id, fragment) in TimedLyricFragment.make(line: line, text: text).enumerated() {
             let count = fragment.text.count
             let stable = min(count, max(0, (arrival?.stablePrefixCount ?? 0) - cursor))
             let portions = [(String(fragment.text.prefix(stable)), false), (String(fragment.text.dropFirst(stable)), true)]
             for (part, fresh) in portions where !part.isEmpty {
                 var value = Text(verbatim: part)
-                if let cue = fragment.cue { value = value.customAttribute(TimedWordAttribute(id: id, cue: cue)) }
+                if let cue = fragment.cue { value = value.customAttribute(TimedWordAttribute(id: id, cue: cue, typicalDuration: typical)) }
                 if arrival != nil { value = value.customAttribute(ArrivalAttribute(fresh: fresh)) }
                 result = Text("\(result)\(value)")
             }
@@ -167,7 +207,7 @@ struct WordHighlight: View {
         options.hdr = options.hdr && hdrSupported && hdrHeadroom.isFinite && hdrHeadroom > 1
         if options.hdr { options.hdrBrightness = min(options.hdrBrightness, hdrHeadroom) }
         return LyricLayoutBoundary(text: text + (arrival?.layoutTail ?? "")) {
-            TimedLyricLabel(line: line, text: text, arrival: arrival, ink: active && wordColors != nil ? .white : nil).equatable()
+            TimedLyricLabel(line: line, text: text, arrival: arrival, ink: active && wordColors != nil ? .white : nil, stage: options.stage).equatable()
                 .textRenderer(HeldNoteRenderer(time: time, options: options, arrival: arrival,
                     alignment: alignment, direction: direction, active: active, wordColors: wordColors,
                     displayRevision: options.usesHDR ? hdrRevision : 0))
@@ -260,7 +300,7 @@ struct HeldNoteRenderer: TextRenderer {
                     let advance = run.layoutDirection == .rightToLeft ? bounds.maxX - box.maxX : box.minX - bounds.minX
                     let phase = total > 0 ? (offset + max(0, advance)) / total : 0
                     let frame = LyricEmphasisFrame(cue: attribute.cue, time: time, options: options,
-                                                  characterPhase: separate ? phase : 0)
+                                                  characterPhase: separate ? phase : 0, typicalDuration: attribute.typicalDuration)
                     let progress = LyricEmphasisFrame.reveal(progress: frame.progress,
                         offset: offset + max(0, advance), width: box.width, total: total)
                     return (slice, box, frame, progress)
@@ -327,7 +367,7 @@ struct HeldNoteRenderer: TextRenderer {
         var drawing = context
         // At the first frame, per-character scaling must match the resting
         // whole-run transform exactly, including its shared horizontal anchor.
-        let resting = options.lift && !options.reduced ? 0.985 + 0.015 * LyricEmphasisFrame.smoother(frame.progress / 0.22) : 1
+        let resting = !options.stage && options.lift && !options.reduced ? 0.985 + 0.015 * LyricEmphasisFrame.smoother(frame.progress / 0.22) : 1
         drawing.translateBy(x: (referenceBounds.midX - bounds.midX) * (1 - resting),
                             y: (referenceBounds.maxY - bounds.maxY) * (1 - resting))
         drawing.translateBy(x: bounds.midX, y: bounds.maxY - bounds.height * frame.lift)

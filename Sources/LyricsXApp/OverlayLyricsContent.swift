@@ -86,7 +86,7 @@ struct OverlayLyricsContent: View {
     private func secondary(at index: Int) -> OverlaySecondaryMode.Content {
         guard document.lines.indices.contains(index) else { return .init() }
         let line = document.lines[index]
-        let translation = prefs.showTranslation && line.hasTranslation ? line.translation.map(prefs.text) : nil
+        let translation = prefs.overlaySubtitle(line)
         let next = document.lines.indices.contains(index + 1) ? prefs.text(document.lines[index + 1].text) : nil
         return (secondaryMode ?? prefs.overlaySecondaryMode).content(translation: translation, next: next)
     }

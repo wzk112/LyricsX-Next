@@ -156,17 +156,26 @@ struct GuideReleaseVisual: View {
 /// The same frequency order, amplitude mapping and quadratic contour as the
 /// production NSView, fed one fixed illustrative frame without a capture worker.
 struct GuideWaveformCurve: View {
+    var bars = false
+    var inks: [Color] = [.white, .white]
     static let sampleBands: [Float] = [0.08, 0.12, 0.22, 0.34, 0.55, 0.67, 0.54, 0.42,
         0.31, 0.44, 0.61, 0.47, 0.33, 0.26, 0.38, 0.51, 0.41, 0.30,
         0.22, 0.28, 0.19, 0.12, 0.08, 0.05]
     var body: some View {
         GeometryReader { geometry in
             let points = OverlayWaveformGeometry.points(for: Self.sampleBands,
-                width: geometry.size.width, height: geometry.size.height)
+                width: geometry.size.width, height: geometry.size.height, bars: bars)
             let path = Path { path in
                 guard let first = points.first, let last = points.last else { return }
                 func flipped(_ point: CGPoint) -> CGPoint {
                     CGPoint(x: point.x, y: geometry.size.height - point.y)
+                }
+                if bars {
+                    for point in points {
+                        path.move(to: flipped(CGPoint(x: point.x, y: OverlayWaveformGeometry.baseline(height: geometry.size.height))))
+                        path.addLine(to: flipped(point))
+                    }
+                    return
                 }
                 path.move(to: flipped(first))
                 for index in 1..<points.count {
@@ -178,7 +187,8 @@ struct GuideWaveformCurve: View {
                 path.addQuadCurve(to: flipped(last), control: flipped(last))
             }
             path.stroke(.black.opacity(0.40), lineWidth: 2)
-            path.stroke(.white, lineWidth: 1.5)
+            path.stroke(LinearGradient(colors: inks, startPoint: .leading, endPoint: .trailing),
+                        style: StrokeStyle(lineWidth: bars ? min(3.2, geometry.size.width / CGFloat(max(1, points.count)) * 0.48) : 1.5, lineCap: .round))
         }
         .mask {
             GeometryReader { geometry in

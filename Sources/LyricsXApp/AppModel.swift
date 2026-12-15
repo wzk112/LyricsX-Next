@@ -18,6 +18,11 @@ final class AppModel {
     var message: String?
     var showSearch = false
     var showLibrary = false
+    var immersive = false
+    let rhythmMeter = RhythmMeter()
+    var rhythmStatus = ""
+    var rhythmRetry = 0
+    @ObservationIgnored var toggleStage: (() -> Void)?
     var mainWindowVisible = false { didSet { updateMainLyricSelection() } }
     private(set) var mainLyricIndex: Int?
     let mainLyricPresentation = MainLyricPresentation()
@@ -81,12 +86,16 @@ final class AppModel {
         observeMainLyricPresentation()
     }
     private static let gapCharacters = CharacterSet(charactersIn: ".·•…⋯・。 \t\n")
+    static func isLyricGap(_ text: String) -> Bool {
+        text.isEmpty || text.unicodeScalars.allSatisfy(gapCharacters.contains)
+    }
     var overlayPresentationMode: OverlayPresentationMode {
         guard let document = session.document else { return session.isSearching && !lyricsBlocked ? .waiting : .song }
         guard document.isSynced, !document.isInstrumental, !session.documentIsPlaceholder else { return .song }
+        if preferences.showCountdown, session.countdown != nil { return .waiting }
         guard let index = session.currentLineIndex, document.lines.indices.contains(index) else { return .waiting }
         let text = document.lines[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty || text.unicodeScalars.allSatisfy(Self.gapCharacters.contains) ? .waiting : .lyrics
+        return Self.isLyricGap(text) ? .waiting : .lyrics
     }
     var overlayUsesCompactPresentation: Bool { overlayPresentationMode != .lyrics }
     var menubarText: String {
