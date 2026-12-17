@@ -47,9 +47,15 @@ struct GuidePage: Identifiable {
 
 enum GuideContent {
     // Changed only when the introduction itself is revised, never for a routine rebuild.
-    static let revision = "stage-210"
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1.0"
+    static let revision = "controls-211"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1.1"
     static let displayVersion = Bundle.main.object(forInfoDictionaryKey: "LyricsXReleaseVersion") as? String ?? version
+    static let release211 = GuidePage(id: "controls211", title: "悬浮窗控制条、检查更新与全屏背景",
+        subtitle: "设置 → 悬浮窗 → 操作 · 设置 → 关于", symbol: "rectangle.on.rectangle", points: [
+            "锁定位置并开启「鼠标经过时隐藏」后，即使关闭「点击穿透」，鼠标经过时右上角控制条也会保留。移开后恢复歌词。",
+            "在「设置 → 关于」点「检查更新」，可比较当前版本和最新正式版。点「查看发布页」下载，应用不会自动安装。",
+            "全屏的极光、星轨和潮汐优化了深色渐变。极光和潮汐合并绘制相同样式的线条，减少重复计算。"
+        ], illustration: "")
     static let release210Pages: [GuidePage] = [
         .init(id: "stage210", title: "把一首歌铺满屏幕", subtitle: "主窗口右上角 → 沉浸全屏 · 设置 → 动效", symbol: "sparkles", points: [
             "点双箭头进入全屏，移动鼠标切换极光、星轨或潮汐，按 Esc 退出。可让背景配色跟随封面。",
@@ -137,7 +143,7 @@ enum GuideContent {
     ]
     // Add new release entries here; a version jump includes every intervening
     // entry, while a first upgrade from versions without receipts gets a recap.
-    static let releases: [(version: String, page: GuidePage)] = release210Pages.map { ("2.1.0", $0) } + release43Pages.map { ("2.0.43", $0) } + release42Pages.map { ("2.0.42", $0) } + release41Pages.map { ("2.0.41", $0) } + release40Pages.map { ("2.0.40", $0) } + release39Pages.map { ("2.0.39", $0) } + [
+    static let releases: [(version: String, page: GuidePage)] = [("2.1.1", release211)] + release210Pages.map { ("2.1.0", $0) } + release43Pages.map { ("2.0.43", $0) } + release42Pages.map { ("2.0.42", $0) } + release41Pages.map { ("2.0.41", $0) } + release40Pages.map { ("2.0.40", $0) } + release39Pages.map { ("2.0.39", $0) } + [
         ("2.0.38", .init(id: "waveform38", title: "悬浮窗音频波形", subtitle: "新增 · 设置 → 悬浮窗", symbol: "waveform", points: [
             "在“设置 → 悬浮窗”可开启实时音频波形，选择白色或封面彩色；默认关闭，不会因升级自动开始采集。",
             "首次开启时 macOS 可能请求系统音频录制权限。波形仅尝试读取当前识别播放器的音频，暂停、隐藏或减少动态效果时停止。",
@@ -294,7 +300,7 @@ enum GuideContent {
         updates(after: previous)
     }
     // The previous public version defines the manual current-release introduction.
-    static let latestBaseline: String? = "2.0.43"
+    static let latestBaseline: String? = "2.1.0"
     static func updates(after previous: String?) -> [GuidePage] {
         let pages = releases.filter { entry in
             guard let previous else { return true }
@@ -532,7 +538,7 @@ private struct GuideQuickSettings: View {
     let page: String
     @Bindable var preferences: Preferences
     let model: AppModel?
-    private var available: Bool { ["stage210", "reading210", "spectrum210", "main", "search", "overlay", "style", "text", "theme", "effects", "waveform", "waveform38", "performanceFlexbar38", "flexbar", "touchbar", "touchBar43", "backgroundTouchBar43", "position39", "position40", "spacing40", "globalOffset42", "colors39", "transitions39", "search41", "players41", "overlay41", "waveform41"].contains(page) }
+    private var available: Bool { ["controls211", "stage210", "reading210", "spectrum210", "main", "search", "overlay", "style", "text", "theme", "effects", "waveform", "waveform38", "performanceFlexbar38", "flexbar", "touchbar", "touchBar43", "backgroundTouchBar43", "position39", "position40", "spacing40", "globalOffset42", "colors39", "transitions39", "search41", "players41", "overlay41", "waveform41"].contains(page) }
     var body: some View {
         if available {
             VStack(alignment: .leading, spacing: 10) {
@@ -597,7 +603,8 @@ private struct GuideQuickSettings: View {
             SettingToggle(title: "菜单栏歌词", detail: "在屏幕顶部显示当前一句。", value: $preferences.showMenubarLyrics)
             SettingToggle(title: "合并图标与歌词", detail: "共用一个菜单栏位置。", value: $preferences.combinedMenubarLyrics)
                 .disabled(!preferences.showMenuBarIcon || !preferences.showMenubarLyrics)
-        case "overlay":
+        case "overlay", "controls211":
+            if page == "controls211", let model { ReleaseCheckRow(model: model) }
             SettingToggle(title: "显示悬浮窗", detail: "在其他窗口上方显示歌词；也可用 ⌥⌘L 切换。", value: Binding(
                 get: { preferences.overlayVisible }, set: { value in
                     if let model { model.setOverlayVisible(value) } else { preferences.overlayVisible = value }
@@ -612,9 +619,11 @@ private struct GuideQuickSettings: View {
                     if let model { model.setOverlayClickThrough(value) }
                     else { preferences.overlayClickThrough = value; if value { preferences.overlayLocked = true } }
                 }))
-            SettingToggle(title: "鼠标经过时隐藏", detail: preferences.overlayLocked ? "经过歌词时暂时隐藏，离开后恢复。" : "先锁定位置才会生效；设置会保留。", value: $preferences.hideOverlayOnHover)
-            SettingToggle(title: "暂停时隐藏", detail: "暂停播放后隐藏，继续播放后恢复。", value: $preferences.hideWhenPaused)
-            SettingToggle(title: "自动调整高度", detail: "宽度保持固定，根据当前句换行调整高度。", value: $preferences.overlayAdaptiveSize)
+            SettingToggle(title: "鼠标经过时隐藏", detail: preferences.overlayLocked ? "鼠标经过时保留右上角控制条，移开后恢复歌词。" : "先锁定位置才会生效；设置会保留。", value: $preferences.hideOverlayOnHover)
+            if page == "overlay" {
+                SettingToggle(title: "暂停时隐藏", detail: "暂停播放后隐藏，继续播放后恢复。", value: $preferences.hideWhenPaused)
+                SettingToggle(title: "自动调整高度", detail: "宽度保持固定，根据当前句换行调整高度。", value: $preferences.overlayAdaptiveSize)
+            }
         case "search", "search41":
             SettingToggle(title: "逐字优先", detail: "优先选择带逐字时间的版本，找不到时尝试双语。", value: $preferences.preferWordTiming)
             SettingToggle(title: "双语优先", detail: "优先带翻译的版本；两项同时打开时先逐字、后双语。", value: $preferences.preferBilingual)

@@ -313,7 +313,9 @@ final class OverlayController: NSObject, NSWindowDelegate {
         }
         panel.contentDragEnabled = !prefs.overlayLocked && !prefs.overlayClickThrough
         if panel.ignoresMouseEvents != prefs.overlayClickThrough { panel.ignoresMouseEvents = prefs.overlayClickThrough }
-        setControlsDetached(prefs.overlayClickThrough)
+        // Inline controls inherit the lyric window's alpha. Move them before
+        // any hover fade, without enabling click-through for the lyric area.
+        setControlsDetached(prefs.overlayClickThrough || prefs.overlayHidesOnHover)
         // Set activity policy before AppKit resolves any new appearance/style.
         // Reading glass also has an explicit ink palette and must not silently
         // switch to an inactive/adaptive material when the main window closes.
@@ -396,7 +398,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
         let point = point ?? pointerLocation()
         let prefs = model.preferences
         let inside = panel.frame.contains(point) || (controlsDetached && controlsVisible && controlPanel.frame.contains(point))
-        let hidden = lastVisible && offsetEditorPanel == nil && !dragging && prefs.hideOverlayOnHover && prefs.overlayLocked && inside
+        let hidden = lastVisible && offsetEditorPanel == nil && !dragging && prefs.overlayHidesOnHover && inside
         let presenting = lastVisible && !hidden
         let reducedMotion = prefs.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         hoverHidden = hidden

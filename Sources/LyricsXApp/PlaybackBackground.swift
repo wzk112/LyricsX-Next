@@ -22,7 +22,9 @@ enum MotionSurface {
     func advance(now: Double, meter: RhythmMeter?) {
         defer { previous = now }
         guard let previous else { return }
-        let dt = min(0.065, max(0, now - previous))
+        // Avoid a large jump after a dropped frame while retaining the 24 Hz
+        // low-power cadence. A resumed timeline starts with a fresh anchor.
+        let dt = min(1.0 / 20, max(0, now - previous))
         let beat = meter?.pulse ?? 0
         pulse += (beat - pulse) * (1 - exp(-dt / (beat > pulse ? 0.09 : 0.21)))
         energy += ((meter?.energy ?? 0) - energy) * (1 - exp(-dt / 0.14))

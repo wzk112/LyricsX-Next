@@ -229,8 +229,8 @@ private let overlayLyrics = LyricsDocument(title: "Overlay Song", artist: "Artis
         #expect(overlay.lyricHostingView.alphaValue == 1)
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LYRICSX_DETACHED_CAPTURE_QA"] == "1"))
-    func detachedControlsRemainInWindowServerPixelsWhenParentIsTransparent() async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LYRICSX_DETACHED_CAPTURE_QA"] == "1"), arguments: [false, true])
+    func detachedControlsRemainInWindowServerPixelsWhenParentIsTransparent(_ clickThrough: Bool) async throws {
         _ = NSApplication.shared
         NSApp.finishLaunching()
         try #require(CGPreflightScreenCaptureAccess())
@@ -239,7 +239,7 @@ private let overlayLyrics = LyricsDocument(title: "Overlay Song", artist: "Artis
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = Preferences(defaults: defaults)
         prefs.hideWhenPaused = false; prefs.hideOverlayOnHover = true
-        prefs.overlayLocked = true; prefs.overlayClickThrough = true; prefs.reduceMotion = true
+        prefs.overlayLocked = true; prefs.overlayClickThrough = clickThrough; prefs.reduceMotion = true
         let model = AppModel(repository: EmptyRepository(), preferences: prefs)
         model.session.accept(.init(track: overlayTrack, position: 1, isPlaying: true), shouldSearch: false)
         model.session.use(overlayLyrics, persist: false)
@@ -278,7 +278,7 @@ private let overlayLyrics = LyricsDocument(title: "Overlay Song", artist: "Artis
         func capture(_ label: String) async throws -> [UInt8] {
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
             let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
-            try png.write(to: qaDirectory.appendingPathComponent("\(label).png"))
+            try png.write(to: qaDirectory.appendingPathComponent("\(clickThrough ? "through" : "locked")-\(label).png"))
             let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
             var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
             pixels.withUnsafeMutableBytes { bytes in
@@ -409,6 +409,13 @@ private let overlayLyrics = LyricsDocument(title: "Overlay Song", artist: "Artis
                 "Detached controls must remain an interactive surface while lyrics are hidden")
         #expect(!overlay.isRenderingLyrics)
         #expect(!overlay.panel.shouldDrag(at: dragPoint))
+        model.setOverlayClickThrough(false)
+        try await Task.sleep(for: .milliseconds(25))
+        overlay.refreshAppearance(at: center)
+        #expect(!overlay.panel.ignoresMouseEvents && !overlay.panel.shouldDrag(at: dragPoint))
+        #expect(overlay.panel.alphaValue == 0 && overlay.controlPanel.alphaValue == 1)
+        #expect(overlay.controlPanel.isVisible && overlay.controlsView.window === overlay.controlPanel)
+        #expect(overlay.controlPanel.contentView?.hitTest(controlPoint) != nil)
         overlay.refreshAppearance(at: outside)
         #expect(overlay.isRenderingLyrics && !overlay.controlPanel.isVisible)
         overlay.refreshAppearance(at: center)

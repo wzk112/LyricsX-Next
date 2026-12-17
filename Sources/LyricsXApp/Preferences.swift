@@ -33,6 +33,7 @@ final class Preferences {
     var overlayVisible: Bool { didSet { save("overlayVisible", overlayVisible) } }
     var overlayLocked: Bool { didSet { save("overlayLocked", overlayLocked) } }
     var overlayClickThrough: Bool { didSet { save("overlayClickThrough", overlayClickThrough) } }
+    var overlayHidesOnHover: Bool { overlayLocked && hideOverlayOnHover }
     var hideOverlayOnHover: Bool { didSet { save("hideOverlayOnHover", hideOverlayOnHover) } }
     var overlayAppearance: OverlayAppearance { didSet { save("overlayAppearance", overlayAppearance.rawValue) } }
     /// Derived from the active palette; legacy saved switch values are ignored.

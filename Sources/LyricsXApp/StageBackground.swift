@@ -93,10 +93,32 @@ struct StageField: View {
         return a + (b - a) * t * t * (3 - 2 * t)
     }
 
+    @Environment(\.displayScale) private var displayScale
+
+    // A single stationary texture breaks up visible steps in dark gradients.
+    // Keep it at physical pixel size and independent of the music clock.
+    private static let grain: Image? = {
+        let side = 128
+        var seed: UInt32 = 0x2175
+        var pixels = [UInt8]()
+        pixels.reserveCapacity(side * side)
+        for _ in 0..<(side * side) {
+            seed = seed &* 1664525 &+ 1013904223
+            pixels.append(UInt8(seed >> 24))
+        }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8,
+                                  bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
+                                  bitmapInfo: [], provider: provider, decode: nil,
+                                  shouldInterpolate: false, intent: .defaultIntent) else { return nil }
+        return Image(decorative: image, scale: 1).interpolation(.none)
+    }()
+
     var body: some View {
         let palette = [palette.base, palette.first, palette.second, palette.filament]
         let accent = palette[2]
-        Canvas { ctx, size in
+        let pixel = 1 / max(1, displayScale)
+        Canvas(opaque: true) { ctx, size in
             let w = size.width, h = size.height
             guard w > 0, h > 0 else { return }
             let rect = Path(CGRect(origin: .zero, size: size))
@@ -104,8 +126,13 @@ struct StageField: View {
             let flow = StageFlow(time: time, pulse: pulse, style: style)
             let phase = flow.phase, wake = flow.wake, beat = flow.beat
             func cloud(_ x: Double, _ y: Double, _ radius: Double, _ color: Color, _ opacity: Double) {
-                ctx.fill(rect, with: .radialGradient(Gradient(colors: [color.opacity(opacity), .clear]),
-                    center: CGPoint(x: x * w, y: y * h), startRadius: 0, endRadius: max(w,h) * radius))
+                let center = CGPoint(x: x * w, y: y * h)
+                let r = max(w, h) * radius
+                let bounds = CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)
+                    .intersection(CGRect(origin: .zero, size: size))
+                guard !bounds.isEmpty else { return }
+                let stops = Gradient(colors: [1.0, 0.89, 0.64, 0.36, 0.11, 0.0].map { color.opacity(opacity * $0) })
+                ctx.fill(Path(bounds), with: .radialGradient(stops, center: center, startRadius: 0, endRadius: r))
             }
             cloud(0.23 + sin(wake) * 0.22, 0.28 + cos(phase) * 0.22,
                   0.62 + 0.09 * energy + 0.13 * beat, palette[1], 0.78)
@@ -157,20 +184,25 @@ struct StageField: View {
                 cloud(sweep, wave ? 0.89 : 0.96 - sweep * 0.76, 0.26 + 0.09 * beat, palette[1], 0.22)
                 cloud(1 - sweep, wave ? 1.03 : 0.28 + sweep * 0.66, 0.24, palette[2], 0.14 + 0.08 * beat)
                 let ink = Gradient(colors: [palette[3], palette[2], palette[1], palette[3]])
-                let samples = (0...96).map { Self.sample(bands, at: Double($0) / 96) }
+                // All strands share the same horizontal bend and spectral samples.
+                let samples = (0...96).map { j in
+                    let x = Double(j) / 96
+                    let bend = sin(4.6 * x + wake + 0.83 * sin(phase - 1.6 * x))
+                    let lift = max(0, 1 - abs(x - sweep) * 2.3)
+                    let depth = 0.061 + 0.027 * energy + 0.024 * Self.sample(bands, at: x) + 0.045 * beat * (0.5 + lift)
+                    return (x, bend, lift, depth)
+                }
+                let shading = GraphicsContext.Shading.linearGradient(ink, startPoint: .zero, endPoint: CGPoint(x: w, y: h))
+                var fine = Path(), highlights = Path()
                 for i in 0..<count {
                     let f = Double(i) / Double(count - 1)
                     let strand = 0.5 - 0.5 * cos(.pi * f)
                     var path = Path()
                     var previous: CGPoint?
-                    for (j, audio) in samples.enumerated() {
-                        let x = Double(j) / 96
-                        let bend = sin(4.6 * x + wake + 0.83 * sin(phase - 1.6 * x))
+                    for (x, bend, lift, depth) in samples {
                         let first = sin(6.3 * x + phase + 1.45 * strand + 0.57 * bend)
                         let second = cos(4.8 * x - 1.6 * wake + strand * 2.8)
                         let ripple = sin(15 * x - phase * 2.3 + strand * 2.6 + bend)
-                        let lift = max(0, 1 - abs(x - sweep) * 2.3)
-                        let depth = 0.061 + 0.027 * energy + 0.024 * audio + 0.045 * beat * (0.5 + lift)
                         let y: Double
                         if wave {
                             y = 0.79 + 0.13 * strand + first * depth + ripple * (0.025 + 0.013 * strand)
@@ -188,20 +220,24 @@ struct StageField: View {
                     if let previous { path.addLine(to: previous) }
                     let bold = i == 1 || i == count - 3
                     if bold {
-                        for spread in [5.0, 15.0, 38.0] {
-                            ctx.opacity = 0.15 / sqrt(spread) + beat * 0.018
-                            ctx.stroke(path, with: .linearGradient(ink, startPoint: .zero, endPoint: CGPoint(x: w, y: h)), lineWidth: spread)
-                        }
+                        highlights.addPath(path)
                         let center = CGPoint(x: w * (i == 1 ? sweep : 1 - sweep), y: h * 0.5)
                         let flare = Gradient(colors: [.clear, palette[3].opacity(0.27), palette[3], palette[3].opacity(0.27), .clear])
                         ctx.opacity = 0.68
                         ctx.stroke(path, with: .linearGradient(flare, startPoint: CGPoint(x: center.x - w * 0.22, y: center.y),
                                    endPoint: CGPoint(x: center.x + w * 0.22, y: center.y)),
                                    lineWidth: 1.8)
+                    } else {
+                        fine.addPath(path)
                     }
-                    ctx.opacity = (bold ? 0.46 : wave ? 0.19 : 0.13) + beat * (bold ? 0.17 : 0.04)
-                    ctx.stroke(path, with: .linearGradient(ink, startPoint: .zero, endPoint: CGPoint(x: w, y: h)),
-                               lineWidth: bold ? 1.55 : 0.8)
+                }
+                // Batch equal-width strokes. Keep the broad glow subtle so its
+                // outer edge does not look like a second moving contour.
+                ctx.opacity = (wave ? 0.19 : 0.13) + beat * 0.04
+                ctx.stroke(fine, with: shading, lineWidth: 0.8)
+                for (width, strength) in [(24.0, 0.014), (10.0, 0.034), (4.0, 0.075), (1.55, 0.46)] {
+                    ctx.opacity = strength * (1 + 0.37 * beat)
+                    ctx.stroke(highlights, with: shading, lineWidth: width)
                 }
             }
             for i in 1...90 {
@@ -215,6 +251,10 @@ struct StageField: View {
             ctx.opacity = 1
             ctx.blendMode = .normal
             cloud(style == .orbit ? 0.70 : 0.5, 0.50, 0.48, .black, 0.63)
+            if let grain = Self.grain, w >= 480 {
+                ctx.opacity = 0.012
+                ctx.fill(rect, with: .tiledImage(grain, scale: pixel))
+            }
         }
     }
 }

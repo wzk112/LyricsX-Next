@@ -257,7 +257,7 @@ struct PreferencesView: View {
                 SettingToggle(title: "显示悬浮窗", detail: "将当前歌词或歌曲信息放在其他窗口之上。", value: Binding(get: { p.overlayVisible }, set: { model.setOverlayVisible($0) }))
                 SettingToggle(title: "锁定位置", detail: "防止误拖动。悬浮窗控制条上仍可解锁；解锁后恢复拖动。", value: Binding(get: { p.overlayLocked }, set: { model.setOverlayLocked($0) }))
                 SettingToggle(title: "点击穿透", detail: "点击歌词区域会操作后面的应用，控制条仍可使用。", impact: "开启时会锁定位置；解锁会同时关闭穿透。", value: Binding(get: { p.overlayClickThrough }, set: { model.setOverlayClickThrough($0) }))
-                SettingToggle(title: "鼠标经过时隐藏", detail: p.overlayLocked ? "鼠标经过歌词会暂时隐藏内容，离开后恢复。" : "需要先锁定位置；解锁时暂不生效，保留你的选择。", value: $p.hideOverlayOnHover)
+                SettingToggle(title: "鼠标经过时隐藏", detail: p.overlayLocked ? "鼠标经过时保留右上角控制条，移开后恢复歌词。" : "需要先锁定位置；解锁时暂不生效，保留你的选择。", value: $p.hideOverlayOnHover)
                 SettingToggle(title: "暂停时隐藏", detail: "暂停音乐时隐藏悬浮窗，继续播放后恢复。", value: $p.hideWhenPaused)
             }
             SettingsCard(title: "外观") {
@@ -507,6 +507,7 @@ struct PreferencesView: View {
             SettingRow(title: "Swift 重构版", detail: "版本 \(GuideContent.displayVersion)（\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "本地")） · Zikai Wang") {
                 Image(systemName: "quote.bubble.fill").font(.largeTitle).foregroundStyle(.pink)
             }
+            ReleaseCheckRow(model: model)
             SettingRow(title: "使用指南", detail: "从连接播放器到搜索、悬浮窗、自定义、同步与文件管理，完整图文教程。") {
                 Button("查看教程") { model.showFeatureGuide?(true) }
             }
@@ -515,9 +516,6 @@ struct PreferencesView: View {
             }
             SettingRow(title: "项目主页", detail: "LyricsX Next 的源代码、说明文档和开发记录。") {
                 Link("打开 GitHub", destination: URL(string: "https://github.com/wzk112/LyricsX-Next")!)
-            }
-            SettingRow(title: "版本与下载", detail: "查看正式版本说明并下载安装包。") {
-                Link("查看 Releases", destination: URL(string: "https://github.com/wzk112/LyricsX-Next/releases")!)
             }
             SettingRow(title: "问题反馈", detail: "报告问题或查看已经记录的问题。") {
                 Link("打开 Issues", destination: URL(string: "https://github.com/wzk112/LyricsX-Next/issues")!)

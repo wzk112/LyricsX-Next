@@ -343,26 +343,21 @@ final class AppModel {
             catch { message = error.localizedDescription }
         }
     }
-    @ObservationIgnored private var checkingUpdates = false
-    func checkForUpdates() {
-        guard !checkingUpdates else { return }
-        checkingUpdates = true
+    private(set) var releaseCheck: ReleaseCheck = .idle
+    func checkForUpdates(showAlert: Bool = true) {
+        guard releaseCheck != .checking else { return }
+        releaseCheck = .checking
         Task {
-            defer { checkingUpdates = false }
-            do {
-                var request = URLRequest(url: URL(string: "https://api.github.com/repos/wzk112/LyricsX-Next/releases/latest")!)
-                request.timeoutInterval = 10
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-                struct Release: Decodable { let tag_name: String; let html_url: URL }
-                let release = try JSONDecoder().decode(Release.self, from: data)
-                let alert = NSAlert()
-                alert.messageText = "LyricsX Next 最新版本：\(release.tag_name)"
-                alert.informativeText = "当前版本：\(GuideContent.displayVersion)。打开项目发布页查看更新说明与下载。"
-                alert.addButton(withTitle: "打开发布页"); alert.addButton(withTitle: "关闭")
-                NSApp.activate()
-                if alert.runModal() == .alertFirstButtonReturn, release.html_url.host == "github.com" { NSWorkspace.shared.open(release.html_url) }
-            } catch { message = "检查更新失败：\(error.localizedDescription)" }
+            do { releaseCheck = .success(try await StableRelease.fetch()) }
+            catch { releaseCheck = .failed }
+            guard showAlert else { return }
+            let alert = NSAlert()
+            alert.messageText = "LyricsX Next"
+            alert.informativeText = releaseCheck.detail
+            alert.addButton(withTitle: "查看发布页")
+            alert.addButton(withTitle: "关闭")
+            NSApp.activate()
+            if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(releaseCheck.page) }
         }
     }
     func importLyrics() {

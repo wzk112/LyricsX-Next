@@ -8,9 +8,15 @@
   <img src="docs/img/icon.png" width="128" alt="LyricsX Next 图标">
 </p>
 
-## 2.1.0 · 沉浸全屏与节奏联动
+## 2.1.1 · 悬浮窗控制条、检查更新与全屏背景
 
-[下载 LyricsX Next 2.1.0](https://github.com/wzk112/LyricsX-Next/releases/download/v2.1.0/LyricsX-Next-2.1.0.zip) · [GitHub 发布页](https://github.com/wzk112/LyricsX-Next/releases/tag/v2.1.0) · [版本说明](docs/releases/v2.1.0.md) · [更新记录](CHANGELOG.md)
+[下载 LyricsX Next 2.1.1](https://github.com/wzk112/LyricsX-Next/releases/download/v2.1.1/LyricsX-Next-2.1.1.zip) · [GitHub 发布页](https://github.com/wzk112/LyricsX-Next/releases/tag/v2.1.1) · [版本说明](docs/releases/v2.1.1.md) · [更新记录](CHANGELOG.md)
+
+- 修复悬浮窗锁定后，关闭「点击穿透」并开启「鼠标经过时隐藏」时控制条消失的问题。鼠标移到歌词上仍可使用右上角控制条。
+- 在「设置 → 关于」点「检查更新」比较版本，点「查看发布页」手动下载。
+- 调整三种全屏背景的暗部渐变，减轻色带，减少极光和潮汐绘制线条时的重复计算。
+
+### 2.1.0 · 沉浸全屏与节奏联动
 
 - 点主窗口右上角的双箭头进入全屏，按 Esc 退出。在全屏控制条或「设置 → 动效」选择极光、星轨、潮汐，开启「全屏配色跟随封面」。快唱时歌词快速就位，长音轻微上浮发光。没有逐字时间时按句切换，无歌词时保留封面和歌曲信息。
 - 主窗口右上角的「流光」独立控制窗口背景。「设置 → 动效 → 节奏联动」默认开启，首次使用动态背景时可能请求系统音频录制权限。音频只在本机实时分析，不保存录音。
@@ -122,9 +128,9 @@ Liquid Glass 的透明度范围为 0–100%，只改变内部从顶部向下逐�
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/wzk112/LyricsX-Next/releases/tag/v2.1.0) 下载 [LyricsX-Next-2.1.0.zip](https://github.com/wzk112/LyricsX-Next/releases/download/v2.1.0/LyricsX-Next-2.1.0.zip)，解压后将 `LyricsX Next.app` 拖到 `/Applications`。从旧版升级时先退出旧应用，并移除旧的 `LyricsX.app`，避免同时启动两份。应用标识与缓存目录保持兼容，已有设置及歌词无需迁移。
+从 [GitHub Releases](https://github.com/wzk112/LyricsX-Next/releases/tag/v2.1.1) 下载 [LyricsX-Next-2.1.1.zip](https://github.com/wzk112/LyricsX-Next/releases/download/v2.1.1/LyricsX-Next-2.1.1.zip)，解压后将 `LyricsX Next.app` 拖到 `/Applications`。从旧版升级时先退出旧应用，并移除旧的 `LyricsX.app`，避免同时启动两份。应用标识与缓存目录保持兼容，已有设置及歌词无需迁移。
 
-2.1.0 公开包使用 ad-hoc 签名，未经过 Apple 公证。升级后 macOS 可能要求重新确认系统音频录制权限。首次打开时如果 macOS 提示无法验证开发者：
+2.1.1 公开包使用 ad-hoc 签名，未经过 Apple 公证。升级后 macOS 可能要求重新确认系统音频录制权限。首次打开时如果 macOS 提示无法验证开发者：
 
 1. 在 Finder 中双击一次 LyricsX Next。
 2. 打开“系统设置 → 隐私与安全性”，点击“仍要打开”。
@@ -134,7 +140,7 @@ Liquid Glass 的透明度范围为 0–100%，只改变内部从顶部向下逐�
    xattr -dr com.apple.quarantine "/Applications/LyricsX Next.app"
    ```
 
-查看 [2.1.0 版本说明](docs/releases/v2.1.0.md) 和 [历次版本记录](docs/releases)。
+查看 [2.1.1 版本说明](docs/releases/v2.1.1.md) 和 [历次版本记录](docs/releases)。
 
 ## 播放器权限
 

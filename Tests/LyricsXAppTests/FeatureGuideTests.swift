@@ -40,6 +40,7 @@ private struct GuideMotionTestHost: View {
 }
 
 @Suite @MainActor struct FeatureGuideTests {
+    private let recentPages = ["controls211", "stage210", "reading210", "spectrum210"]
     private func fixture(_ body: (UserDefaults) throws -> Void) throws {
         let suite = "LyricsXGuideTests-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -76,7 +77,7 @@ private struct GuideMotionTestHost: View {
             defaults.set(["2.0.34"], forKey: "guidePresentedVersions")
             let corrected = GuideHistory(defaults: defaults, version: "2.0.34", revision: "complete-2")
             #expect(corrected.pending == .update(previous: "2.0.34"))
-            #expect(GuideContent.updates(after: "2.0.34").count == 29)
+            #expect(GuideContent.updates(after: "2.0.34").count == 30)
             corrected.didPresent()
             #expect(GuideHistory(defaults: defaults, version: "2.0.34", revision: "complete-2").pending == nil)
             let nextRevision = GuideHistory(defaults: defaults, version: "2.0.34", revision: "future-content")
@@ -91,12 +92,12 @@ private struct GuideMotionTestHost: View {
         let newest = ["waveform38", "overlay38", "mainMotion38", "performanceFlexbar38"]
         let latest = newest + ["glassHDR37", "glassColor36"]
         let current = ["glass35", "appearance35", "motion35", "highlight35", "upgrade35"]
-        #expect(GuideContent.latestBaseline == "2.0.43")
-        #expect(GuideContent.updates(after: "2.0.37").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + release39 + newest)
-        #expect(GuideContent.updates(after: "2.0.35").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + release39 + latest)
-        #expect(GuideContent.updates(after: "2.0.34").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + release39 + latest + current)
-        #expect(GuideContent.updates(after: "2.0.28").count == 39)
-        #expect(GuideContent.updates(after: nil).count == 39)
+        #expect(GuideContent.latestBaseline == "2.1.0")
+        #expect(GuideContent.updates(after: "2.0.37").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + release39 + newest)
+        #expect(GuideContent.updates(after: "2.0.35").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + release39 + latest)
+        #expect(GuideContent.updates(after: "2.0.34").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + release39 + latest + current)
+        #expect(GuideContent.updates(after: "2.0.28").count == 40)
+        #expect(GuideContent.updates(after: nil).count == 40)
         #expect(GuideContent.tutorial.count == 20)
         #expect(Set(GuideContent.tutorial.map(\.id)).count == GuideContent.tutorial.count)
         #expect(GuideContent.tutorial.contains { $0.id == "waveform" && $0.illustration == "releaseWaveform38" })
@@ -114,7 +115,7 @@ private struct GuideMotionTestHost: View {
             let history = GuideHistory(defaults: defaults, version: "2.0.38")
             #expect(history.pending == .update(previous: "2.0.37"))
             #expect(GuideContent.updates(after: "2.0.37").map(\.id)
-                == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + GuideContent.release39Pages.map(\.id) + ["waveform38", "overlay38", "mainMotion38", "performanceFlexbar38"])
+                == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + GuideContent.release39Pages.map(\.id) + ["waveform38", "overlay38", "mainMotion38", "performanceFlexbar38"])
             history.didPresent()
             #expect(GuideHistory(defaults: defaults, version: "2.0.38").pending == nil)
             #expect(defaults.stringArray(forKey: "guidePresentedEditions")?
@@ -123,8 +124,8 @@ private struct GuideMotionTestHost: View {
     }
     @Test func build274ShowsOnlyNewChangesAndAppearsOnce() throws {
         #expect(GuideContent.release39Pages.map(\.id) == ["position39", "hotkeys39", "colors39", "transitions39"])
-        #expect(GuideContent.displayUpdates(after: "2.0.38").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + GuideContent.release39Pages.map(\.id))
-        #expect(GuideContent.displayUpdates(after: nil).count == 39)
+        #expect(GuideContent.displayUpdates(after: "2.0.38").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + GuideContent.release39Pages.map(\.id))
+        #expect(GuideContent.displayUpdates(after: nil).count == 40)
         #expect(!GuideContent.displayUpdates(after: "2.0.38").contains { $0.id == "waveform38" || $0.id == "performanceFlexbar38" })
         #expect(GuideContent.release39Pages.allSatisfy { $0.points.joined().contains("设置") || $0.subtitle.contains("设置") })
         try fixture { defaults in
@@ -138,7 +139,7 @@ private struct GuideMotionTestHost: View {
     }
     @Test func build275IntroducesOnlyPositionAndSpacingOnceAndKeepsSettings() throws {
         #expect(GuideContent.release40Pages.map(\.id) == ["position40", "spacing40"])
-        #expect(GuideContent.displayUpdates(after: "2.0.39").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + ["position40", "spacing40"])
+        #expect(GuideContent.displayUpdates(after: "2.0.39").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + ["position40", "spacing40"])
         try fixture { defaults in
             defaults.set("2.0.39", forKey: "guideLastVersion")
             defaults.set(["2.0.39:playback-controls-39"], forKey: "guidePresentedEditions")
@@ -158,7 +159,7 @@ private struct GuideMotionTestHost: View {
     @Test func build278HistoryRemainsValidWhenUpgradingPastIt() throws {
         #expect(GuideContent.release42Pages.map(\.id) == ["globalOffset42", "startup42"])
         #expect(GuideContent.displayUpdates(after: "2.0.41").map(\.id)
-            == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + ["globalOffset42", "startup42"])
+            == recentPages + GuideContent.release43Pages.map(\.id) + ["globalOffset42", "startup42"])
         try fixture { defaults in
             defaults.set("2.0.41", forKey: "guideLastVersion")
             defaults.set(["2.0.41:music-search-41"], forKey: "guidePresentedEditions")
@@ -180,25 +181,28 @@ private struct GuideMotionTestHost: View {
         }
     }
 
-    @Test func build280IntroducesStageOnceAndPreservesPreviousSettings() throws {
+    @Test func build281IntroducesControlsOnceAndPreservesPreviousSettings() throws {
         let current = ["touchBar43", "backgroundTouchBar43"]
         let pages = ["stage210", "reading210", "spectrum210"]
-        #expect(GuideContent.revision == "stage-210")
+        #expect(GuideContent.revision == "controls-211")
         let stage = try #require(GuideContent.release210Pages.first)
         #expect(stage.subtitle.contains("设置 → 动效"))
         #expect(["快唱", "长音", "跟随封面", "节奏联动默认开启", "系统音频录制权限"].allSatisfy { stage.points.joined().contains($0) })
         #expect(GuideContent.release210Pages.map(\.id) == pages)
-        #expect(GuideContent.displayUpdates(after: "2.1.0").map(\.id) == pages)
+        #expect(GuideContent.displayUpdates(after: "2.1.0").map(\.id) == ["controls211"])
+        #expect(GuideContent.displayUpdates(after: "2.1.1").map(\.id) == ["controls211"])
+        let detail = GuideContent.release211.points.joined()
+        #expect(["点击穿透", "鼠标经过时隐藏", "检查更新", "全屏"].allSatisfy(detail.contains))
         #expect(GuideContent.release43Pages.map(\.id) == current)
-        #expect(GuideContent.displayUpdates(after: "2.0.42").map(\.id) == pages + current)
-        #expect(GuideContent.displayUpdates(after: "2.0.43").map(\.id) == pages)
-        #expect(GuideContent.displayUpdates(after: "2.0.41").map(\.id) == pages + current + ["globalOffset42", "startup42"])
+        #expect(GuideContent.displayUpdates(after: "2.0.42").map(\.id) == recentPages + current)
+        #expect(GuideContent.displayUpdates(after: "2.0.43").map(\.id) == recentPages)
+        #expect(GuideContent.displayUpdates(after: "2.0.41").map(\.id) == recentPages + current + ["globalOffset42", "startup42"])
         #expect(GuideContent.release43Pages.allSatisfy { $0.subtitle.contains("设置 → 开发者选项 → MacBook Pro Touch Bar") && $0.points.joined().contains("默认关闭") })
         #expect(GuideContent.tutorial.contains { $0.id == "touchbar" && $0.illustration == "touchBar43" })
-        for previous in ["2.0.43", "2.0.42", "2.0.40"] {
+        for (previous, revision) in [("2.1.0", "stage-210"), ("2.0.43", "touch-bar-43"), ("2.0.42", "global-offset-42"), ("2.0.40", "lyrics-layout-40")] {
             try fixture { defaults in
                 defaults.set(previous, forKey: "guideLastVersion")
-                defaults.set([previous + ":" + (previous == "2.0.43" ? "touch-bar-43" : previous == "2.0.42" ? "global-offset-42" : "lyrics-layout-40")], forKey: "guidePresentedEditions")
+                defaults.set([previous + ":" + revision], forKey: "guidePresentedEditions")
                 let preferences = Preferences(defaults: defaults)
                 preferences.globalOffsetMilliseconds = 250
                 preferences.overlayVisible = false
@@ -213,7 +217,7 @@ private struct GuideMotionTestHost: View {
                 let presented = defaults.stringArray(forKey: "guidePresentedEditions") ?? []
                 history.didPresent()
                 #expect(defaults.stringArray(forKey: "guidePresentedEditions") == presented)
-                #expect(presented.contains("2.1.0:stage-210"))
+                #expect(presented.contains("2.1.1:controls-211"))
                 #expect(restored.musicReactive && !restored.showRomanization && restored.showCountdown)
                 restored.musicReactive = false
                 restored.stageStyle = .tide
@@ -234,7 +238,7 @@ private struct GuideMotionTestHost: View {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let plist = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: root.appendingPathComponent("Resources/Info.plist")), format: nil) as? [String: Any])
         #expect(plist["CFBundleShortVersionString"] as? String == GuideContent.version)
-        #expect(plist["CFBundleVersion"] as? String == "280")
+        #expect(plist["CFBundleVersion"] as? String == "281")
         #expect(plist["LyricsXReleaseVersion"] == nil)
         #expect(plist["LSMinimumSystemVersion"] as? String == "26.0")
     }
@@ -258,13 +262,13 @@ private struct GuideMotionTestHost: View {
         #expect(!preferences.touchBarEnabled && !preferences.touchBarBackgroundEnabled)
         #expect(!model.touchBar.isRunning)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let out = root.appendingPathComponent("outputs/release-2.1.0/guide", isDirectory: true)
+        let out = root.appendingPathComponent("outputs/release-2.1.1/guide", isDirectory: true)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         func nativeContent(in view: NSView) -> TouchBarContentView? {
             if let content = view as? TouchBarContentView { return content }
             return view.subviews.lazy.compactMap { nativeContent(in: $0) }.first
         }
-        for page in 0..<(GuideContent.release210Pages.count + 2) {
+        for page in 0..<(recentPages.count + 2) {
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                 window.setContentSize(.init(width: 920, height: 900))
                 window.contentView = NSHostingView(rootView: FeatureGuideView(mode: .update(previous: "2.0.42"), initialPage: page,
@@ -273,7 +277,7 @@ private struct GuideMotionTestHost: View {
                 try await Task.sleep(for: .milliseconds(150))
                 let view = try #require(window.contentView)
                 view.layoutSubtreeIfNeeded()
-                if page >= GuideContent.release210Pages.count {
+                if page >= recentPages.count {
                     let native = try #require(nativeContent(in: view))
                     #expect(native.lyrics.renderedText == GuideTouchBarExample.line.text)
                     #expect(!native.lyrics.requiresAnimation)
@@ -299,8 +303,8 @@ private struct GuideMotionTestHost: View {
 
     @Test func build276IntroducesAllChangesOnceWithoutEnablingCloudOrLosingSettings() throws {
         let ids = ["cloud41", "search41", "players41", "overlay41", "waveform41"]
-        #expect(GuideContent.displayUpdates(after: "2.0.40").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + ids)
-        #expect(GuideContent.displayUpdates(after: "2.0.39").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + ids + ["position40", "spacing40"])
+        #expect(GuideContent.displayUpdates(after: "2.0.40").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + ids)
+        #expect(GuideContent.displayUpdates(after: "2.0.39").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + ids + ["position40", "spacing40"])
         #expect(GuideContent.release41Pages.allSatisfy { $0.subtitle.contains("设置") })
         try fixture { defaults in
             defaults.set("2.0.40", forKey: "guideLastVersion")
@@ -337,7 +341,7 @@ private struct GuideMotionTestHost: View {
             defaults.set(["2.0.35:glass-35"], forKey: "guidePresentedEditions")
             let history = GuideHistory(defaults: defaults, version: "2.0.38", revision: GuideContent.revision)
             #expect(history.pending == .update(previous: "2.0.35"))
-            #expect(GuideContent.updates(after: "2.0.35").map(\.id) == GuideContent.release210Pages.map(\.id) + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + GuideContent.release39Pages.map(\.id) + [
+            #expect(GuideContent.updates(after: "2.0.35").map(\.id) == recentPages + GuideContent.release43Pages.map(\.id) + GuideContent.release42Pages.map(\.id) + GuideContent.release41Pages.map(\.id) + GuideContent.release40Pages.map(\.id) + GuideContent.release39Pages.map(\.id) + [
                 "waveform38", "overlay38", "mainMotion38", "performanceFlexbar38", "glassHDR37", "glassColor36"])
             history.didPresent()
             #expect(GuideHistory(defaults: defaults, version: "2.0.38", revision: GuideContent.revision).pending == nil)

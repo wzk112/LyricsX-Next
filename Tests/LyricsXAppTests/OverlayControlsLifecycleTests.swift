@@ -12,8 +12,8 @@ private struct ControlsRepository: LyricsRepository {
 }
 
 @Suite(.serialized) @MainActor struct OverlayControlsLifecycleTests {
-    @Test(arguments: [false, true])
-    func pausedHoverHiddenControlsDisappearAndResumeFollowsPointer(_ reduced: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func pausedHoverHiddenControlsDisappearAndResumeFollowsPointer(_ reduced: Bool, _ clickThrough: Bool) async throws {
         _ = NSApplication.shared
         let suite = "LyricsXControls-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -21,7 +21,7 @@ private struct ControlsRepository: LyricsRepository {
         let prefs = Preferences(defaults: defaults)
         prefs.overlayVisible = true; prefs.hideWhenPaused = true
         prefs.hideOverlayOnHover = true; prefs.overlayLocked = true
-        prefs.overlayClickThrough = true; prefs.reduceMotion = reduced
+        prefs.overlayClickThrough = clickThrough; prefs.reduceMotion = reduced
         let track = Track(playerID: "test", playerName: "Test", title: "Controls lifecycle", duration: 180)
         let model = AppModel(repository: ControlsRepository(), preferences: prefs)
         model.session.accept(.init(track: track, position: 1, isPlaying: true), shouldSearch: false)
@@ -36,6 +36,11 @@ private struct ControlsRepository: LyricsRepository {
         try await Task.sleep(for: .milliseconds(240))
         #expect(overlay.panel.alphaValue == 0)
         #expect(overlay.controlPanel.isVisible && overlay.controlPanel.alphaValue == 1)
+
+        #expect(overlay.panel.ignoresMouseEvents == clickThrough)
+        #expect(overlay.controlsView.window === overlay.controlPanel)
+        #expect(!overlay.controlPanel.ignoresMouseEvents)
+        #expect(overlay.controlPanel.contentView?.hitTest(NSPoint(x: 20, y: 17)) != nil)
 
         // The parent fade has already finished. Pause must dismiss the
         // separate control window without waiting for another parent fade.
@@ -58,17 +63,22 @@ private struct ControlsRepository: LyricsRepository {
         try await Task.sleep(for: .milliseconds(240))
         #expect(overlay.panel.alphaValue == 1 && !overlay.controlPanel.isVisible)
 
-        pointer = center; prefs.overlayLocked = false
+        pointer = center; model.setOverlayClickThrough(true)
         overlay.refreshAppearance(at: pointer)
         try await Task.sleep(for: .milliseconds(240))
-        #expect(overlay.panel.alphaValue == 1 && overlay.controlPanel.isVisible)
-        prefs.overlayClickThrough = false
-        try await Task.sleep(for: .milliseconds(60))
+        model.setOverlayLocked(false)
+        overlay.refreshAppearance(at: pointer)
+        try await Task.sleep(for: .milliseconds(240))
+        #expect(overlay.panel.alphaValue == 1 && !overlay.panel.ignoresMouseEvents)
         #expect(!overlay.controlPanel.isVisible && overlay.controlsView.window === overlay.panel)
         #expect(!overlay.controlsView.isHidden)
-        prefs.overlayLocked = true
+
+        // Relock with click-through still disabled, without moving the pointer.
+        model.setOverlayLocked(true)
         try await Task.sleep(for: .milliseconds(240))
-        #expect(overlay.panel.alphaValue == 0 && !overlay.controlPanel.isVisible)
+        #expect(overlay.panel.alphaValue == 0 && !overlay.panel.ignoresMouseEvents)
+        #expect(overlay.controlPanel.isVisible && overlay.controlPanel.alphaValue == 1)
+        #expect(overlay.controlsView.window === overlay.controlPanel)
         model.session.freeze()
         try await Task.sleep(for: .milliseconds(240))
         #expect(!overlay.panel.isVisible && overlay.controlsView.isHidden)

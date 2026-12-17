@@ -166,10 +166,11 @@ private struct Issue67Repository: LyricsRepository {
         try capture(try #require(overlay.panel.contentView), name: "overlay-hidden-header")
     }
 
-    @Test(arguments: [false, true]) func offsetEditorSurvivesPointerMovementButClosesOnSongOrPause(_ detached: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func offsetEditorSurvivesPointerMovementButClosesOnSongOrPause(_ clickThrough: Bool, _ hideOnHover: Bool) async throws {
         let (model, defaults, suite) = try makeModel()
-        model.preferences.overlayClickThrough = detached; model.preferences.overlayLocked = true
-        model.preferences.hideOverlayOnHover = true
+        model.preferences.overlayClickThrough = clickThrough; model.preferences.overlayLocked = true
+        model.preferences.hideOverlayOnHover = hideOnHover
         let overlay = OverlayController(model: model, frameAutosaveName: nil, pointerLocation: { .init(x: -10_000, y: -10_000) })
         defer { overlay.stop(); model.stop(); defaults.removePersistentDomain(forName: suite) }
         try await settle()
@@ -182,14 +183,19 @@ private struct Issue67Repository: LyricsRepository {
         #expect(!editor.frame.intersects(overlay.panel.frame))
         overlay.refreshAppearance(at: .init(x: editor.frame.midX, y: editor.frame.midY))
         #expect(!overlay.controlsView.isHidden && overlay.panel.alphaValue == 1)
+        let detached = clickThrough || hideOnHover
+        #expect(overlay.panel.ignoresMouseEvents == clickThrough)
         #expect(overlay.controlsView.window === (detached ? overlay.controlPanel : overlay.panel))
+        #expect(overlay.controlPanel.isVisible == detached)
         model.session.adjustOffset(by: 100)
         #expect(target.matches(model.session) && model.session.position == 9)
         try capture(try #require(editor.contentView), name: "offset-editor")
         try capture(overlay.controlsView, name: "control-strip")
         overlay.closeOffsetEditor()
         overlay.refreshAppearance(at: .init(x: overlay.panel.frame.midX, y: overlay.panel.frame.midY))
-        #expect(overlay.panel.alphaValue == 0, "Closing the editor restores hover hiding")
+        #expect(overlay.panel.alphaValue == (hideOnHover ? 0 : 1), "Closing the editor restores the hover setting")
+        #expect(!overlay.controlsView.isHidden && overlay.controlsView.alphaValue == 1)
+        if detached { #expect(overlay.controlPanel.isVisible && overlay.controlPanel.alphaValue == 1) }
         overlay.toggleOffsetEditor()
         let next = Track(playerID: "test", playerName: "Test", title: "Next")
         model.session.accept(.init(track: next, position: 0, isPlaying: false), shouldSearch: false)
